@@ -14,6 +14,7 @@ import AVKit
             }
             CommandGroup(replacing: .undoRedo) {}
         }
+        Settings { Preferences() }
     }
 }
 
@@ -36,6 +37,7 @@ struct Desktop:View {
         focusFiles()
     }
     @State private var w = Workspace()
+    @AppStorage(Preference.quality) private var defaultQuality = CompressionQuality.balanced
     @State private var exportURLs = [URL]()
     @SceneStorage("layout.v2") private var savedLayout: Data?
     @State private var restored = false
@@ -148,7 +150,7 @@ struct Desktop:View {
                 }.opacity(0).frame(width:0,height:0).clipped()
             }
         }
-        .sheet(isPresented:Binding(get:{!exportURLs.isEmpty},set:{if !$0 {exportURLs=[]}})){Export(w:w,urls:exportURLs)}
+        .sheet(isPresented:Binding(get:{!exportURLs.isEmpty},set:{if !$0 {exportURLs=[]}})){Export(w:w,urls:exportURLs,quality:defaultQuality.rawValue)}
         .quickLookPreview($w.quick, in: w.quick == nil ? [] : w.pane.visible.map(\.url))
         .onChange(of:w.quick) { _, url in
             if let url {
@@ -225,6 +227,7 @@ struct Browser:View {
     var focus: FocusState<BrowserFocus?>.Binding
     let activate: () -> Void
     let closeSearch: () -> Void
+    @AppStorage(Preference.hover) private var hoverEnabled = true
     @State private var over = false
     @State private var info: Item?
     var body:some View {
@@ -304,7 +307,7 @@ struct Browser:View {
         let layout = p.grid ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
         return layout {
             Group {
-                if item.video && p.grid { VideoHover(item:item) }
+                if item.video && p.grid && hoverEnabled { VideoHover(item:item) }
                 else { Thumbnail(item:item) }
             }.frame(width:p.grid ? p.width*0.86:24,height:p.grid ? p.width*0.65:24)
             Text(item.name).lineLimit(1).truncationMode(.middle).font(.callout)

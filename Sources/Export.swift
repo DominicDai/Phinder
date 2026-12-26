@@ -5,7 +5,7 @@ struct Export:View {
     let w:Workspace
     @State var urls:[URL]
     @State private var merged = false
-    @State private var quality = 1
+    @State var quality: Int
     @State private var pending = [[URL]]()
     @State private var result:Render?
     @State private var job:Task<Void,Never>?
@@ -38,7 +38,7 @@ struct Export:View {
                     Text("合并并压缩").tag(true)
                 }.pickerStyle(.segmented)
                 Picker("画质",selection:$quality){
-                    Text("大幅压缩").tag(0); Text("平衡").tag(1);Text("高质量").tag(2)
+                    ForEach(CompressionQuality.allCases, id: \.self) { Text($0.title).tag($0.rawValue) }
                 }.pickerStyle(.segmented)
                 List {
                     ForEach(urls,id:\.self) { url in

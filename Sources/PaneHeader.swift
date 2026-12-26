@@ -5,6 +5,7 @@ struct PaneHeader: View {
     let w: Workspace
     let index: Int
     let activate: () -> Void
+    @AppStorage(Preference.counts) private var showCounts = true
     private let titles = ["全部", "照片", "视频"]
 
     var body: some View {
@@ -41,13 +42,13 @@ struct PaneHeader: View {
                 if width >= 410 {
                     Picker("筛选",selection:filter) {
                         ForEach(titles.indices,id:\.self) { i in
-                            Text(width >= 740 ? "\(titles[i]) \(p.counts[i])" : titles[i]).tag(i)
+                            Text(showCounts && width >= 740 ? "\(titles[i]) \(p.counts[i])" : titles[i]).tag(i)
                         }
                     }.labelsHidden().pickerStyle(.segmented).fixedSize()
                 } else {
                     Menu {
                         Picker("筛选",selection:filter) {
-                            ForEach(titles.indices,id:\.self) { i in Text("\(titles[i]) \(p.counts[i])").tag(i) }
+                            ForEach(titles.indices,id:\.self) { i in Text(showCounts ? "\(titles[i]) \(p.counts[i])" : titles[i]).tag(i) }
                         }
                     } label: { Text(titles[p.filter]) }
                     .menuStyle(.borderlessButton).fixedSize().help("筛选全部、照片或视频")
