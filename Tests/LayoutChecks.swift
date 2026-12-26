@@ -19,6 +19,14 @@ import SwiftUI
         let files = p.visible.map(\.url)
         precondition(files.count == 5 && p.breadcrumbs.first?.path == "/" && p.breadcrumbs.last == root)
         precondition(p.counts == [6,5,0])
+        p.filter = 2
+        precondition(p.visible.map(\.url) == files && p.counts == [6,5,0])
+        while p.loading { try await Task.sleep(for:.milliseconds(1)) }
+        precondition(p.visible.isEmpty && p.counts == [6,5,0])
+        for mode in [0,2,0,1] { p.filter = mode }
+        while p.loading { try await Task.sleep(for:.milliseconds(1)) }
+        precondition(p.visible.map(\.url) == files && p.counts == [6,5,0])
+        print("PASS stable counts and latest filter wins")
         precondition(p.moveSelection(by:1) == files[0])
         precondition(p.moveSelection(by:2) == files[2])
         w.preview()

@@ -62,9 +62,15 @@ struct Desktop:View {
                                 place(URL(fileURLWithPath:path),"star")
                                     .contextMenu { Button("取消收藏"){ favorites = favorites.components(separatedBy:"\n").filter{$0 != path}.joined(separator:"\n") } }
                             }
-                            Button("收藏当前目录",systemImage:"star.badge.plus") {
-                                if !favorites.components(separatedBy:"\n").contains(w.pane.dir.path) { favorites += "\n"+w.pane.dir.path }
+                            let saved = favorites.components(separatedBy:"\n").contains(w.pane.dir.path)
+                            Button {
+                                favorites += "\n" + w.pane.dir.path
+                            } label: {
+                                sidebarLabel(saved ? "已收藏" : "收藏当前目录", saved ? "checkmark.circle" : "plus.circle")
                             }
+                            .buttonStyle(.plain)
+                            .disabled(saved)
+                            .help(saved ? "当前文件夹已收藏，右键点击收藏项可移除" : "将当前文件夹添加到收藏")
                         }
                         Section("磁盘") {
                             ForEach(Files.fm.mountedVolumeURLs(includingResourceValuesForKeys:nil,options:.skipHiddenVolumes) ?? [],id:\.self) { place($0,"externaldrive") }
@@ -184,13 +190,32 @@ struct Desktop:View {
             if new > old { w.panes[old..<new].forEach { $0.loadIfNeeded() } }
         }
     }
+    private func sidebarLabel(_ title: String, _ icon: String) -> some View {
+        Label(title, systemImage: icon)
+            .lineLimit(1).truncationMode(.middle)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+    }
+
     func place(_ url:URL,_ icon:String)->some View {
-        Button { w.pane.open(url); focusFiles() } label:{ Label(Files.fm.displayName(atPath:url.path),systemImage:icon) }.buttonStyle(.plain)
+        Button { w.pane.open(url); focusFiles() } label:{ sidebarLabel(Files.fm.displayName(atPath:url.path), icon) }.buttonStyle(.plain)
     }
     func ask(_ create:Bool) { creating=create; name = create ? "新建文件夹" : w.pick.first?.name ?? ""; prompt = create ? "新建文件夹" : "重命名" }
     func panel(_ i:Int)->some View {
         Browser(p:w.panes[i],w:w,index:i,rename:{ask(false)},focus:$focus,
                 activate:{ w.active=i; focusFiles() },closeSearch:closeSearch)
+    }
+}
+
+private struct DelayedProgress: View {
+    @State private var visible = false
+    var body: some View {
+        Color.clear.allowsHitTesting(false)
+            .overlay { if visible { ProgressView().controlSize(.small) } }
+            .task {
+                do { try await Task.sleep(for: .milliseconds(180)); visible = true }
+                catch { return }
+            }
     }
 }
 
@@ -210,7 +235,7 @@ struct Browser:View {
             GeometryReader { viewport in
                 files(viewport.size)
             }.overlay {
-                if p.loading { ProgressView() }
+                if p.loading { DelayedProgress() }
                 else if !p.error.isEmpty { Text(p.error).padding() }
                 else if entries.isEmpty { Text("没有项目").foregroundStyle(.secondary) }
             }

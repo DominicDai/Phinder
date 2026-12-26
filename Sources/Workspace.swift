@@ -53,7 +53,7 @@ private struct Listing {
     private func resetFilter() {
         anchor = nil
         selected = []
-        listing = Listing()
+        // Keep rows and counts stable until the replacement listing is ready.
         rebuild()
     }
 
