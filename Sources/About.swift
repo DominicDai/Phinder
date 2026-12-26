@@ -6,7 +6,7 @@ struct About: View {
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: view.fittingSize),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.title = "关于 Phinder"
+        window.title = L("About Phinder")
         window.contentView = view
         window.center()
         return window
@@ -24,18 +24,18 @@ struct About: View {
                     .resizable().frame(width: 76, height: 76)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Phinder").font(.system(size: 25, weight: .semibold))
-                    Text("版本 \(version)（构建 \(build)）").foregroundStyle(.secondary)
+                    Text(LF("Version %@ (Build %@)",version,build)).foregroundStyle(.secondary)
                 }
                 Spacer()
             }
             Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 13) {
                 GridRow {
-                    Text("当前运行").foregroundStyle(.secondary)
+                    Text(L("Running")).foregroundStyle(.secondary)
                     Text(Architecture.running).fontWeight(.medium)
                 }
                 Divider()
                 GridRow {
-                    Text("安装包").foregroundStyle(.secondary)
+                    Text(L("Package")).foregroundStyle(.secondary)
                     Text(Architecture.package(Bundle.main.executableArchitectures))
                 }
             }

@@ -16,7 +16,7 @@ struct Clip {
         self.url = url
         let source = AVURLAsset(url:url)
         asset = source
-        guard let video = try await source.loadTracks(withMediaType:.video).first else { throw Problem("未找到视频轨道") }
+        guard let video = try await source.loadTracks(withMediaType:.video).first else { throw Problem(L("No video track found.")) }
         track = video
         audio = try await source.loadTracks(withMediaType:.audio).first
         duration = try await source.load(.duration)
@@ -50,20 +50,20 @@ struct Render {
 enum Encoder {
     static func run(_ urls:[URL],quality:Int,progress:@escaping @Sendable (Double)->Void) async throws -> Render {
         let dates = try urls.map { url in
-            guard let date = try url.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate else {throw Problem("无法检查原件修改日期")}
+            guard let date = try url.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate else {throw Problem(L("Cannot verify the original modification date."))}
             return date
         }
         var clips = [Clip]()
         for url in urls { clips.append(try await Clip(url)) }
-        guard let first = clips.first else {throw Problem("请先选择视频")}
+        guard let first = clips.first else {throw Problem(L("Select a video first."))}
         let originalDate = try first.url.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate
         let size = CGSize(width:clips.map(\.size.width).max()!,height:clips.map(\.size.height).max()!)
-        guard clips.allSatisfy({ ($0.size.width >= $0.size.height) == (first.size.width >= first.size.height) }) else {throw Problem("横屏与竖屏请分组合并")}
-        guard clips.allSatisfy({$0.hdr == first.hdr && (!$0.hdr || $0.transfer == first.transfer)}) else {throw Problem("请将不同动态范围的素材分组")}
-        guard clips.allSatisfy({abs($0.fps-first.fps)<0.01}) else { throw Problem("请按帧率分组合并") }
+        guard clips.allSatisfy({ ($0.size.width >= $0.size.height) == (first.size.width >= first.size.height) }) else {throw Problem(L("Merge landscape and portrait videos separately."))}
+        guard clips.allSatisfy({$0.hdr == first.hdr && (!$0.hdr || $0.transfer == first.transfer)}) else {throw Problem(L("Group clips by dynamic range."))}
+        guard clips.allSatisfy({abs($0.fps-first.fps)<0.01}) else { throw Problem(L("Group clips by frame rate.")) }
         let timeline = AVMutableComposition()
         guard let v = timeline.addMutableTrack(withMediaType:.video,preferredTrackID:kCMPersistentTrackID_Invalid),
-              let a = timeline.addMutableTrack(withMediaType:.audio,preferredTrackID:kCMPersistentTrackID_Invalid) else {throw Problem("无法新建时间线")}
+              let a = timeline.addMutableTrack(withMediaType:.audio,preferredTrackID:kCMPersistentTrackID_Invalid) else {throw Problem(L("Cannot create a timeline."))}
         var time = CMTime.zero
         var instructions = [AVMutableVideoCompositionInstruction]()
         for c in clips {
@@ -105,17 +105,17 @@ enum Encoder {
             composition.colorTransferFunction = first.transfer
             composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_2020
         }
-        guard writer.canApply(outputSettings:settings,forMediaType:.video) else {throw Problem("本机无法使用这组 HEVC 参数")}
+        guard writer.canApply(outputSettings:settings,forMediaType:.video) else {throw Problem(L("This Mac does not support these HEVC settings."))}
         var streams:[(AVAssetReaderOutput,AVAssetWriterInput)] = [(vo,AVAssetWriterInput(mediaType:.video,outputSettings:settings))]
         let audio = clips.contains{$0.audio != nil}
         if audio {
             streams.append((AVAssetReaderTrackOutput(track:a,outputSettings:[AVFormatIDKey:kAudioFormatLinearPCM]),AVAssetWriterInput(mediaType:.audio,outputSettings:[AVFormatIDKey:kAudioFormatMPEG4AAC,AVSampleRateKey:48000,AVNumberOfChannelsKey:2,AVEncoderBitRateKey:192000])))
         }
         for (source,sink) in streams {
-            guard reader.canAdd(source),writer.canAdd(sink) else {throw Problem("媒体轨道不受支持")}
+            guard reader.canAdd(source),writer.canAdd(sink) else {throw Problem(L("Unsupported media track."))}
             reader.add(source);writer.add(sink)
         }
-        guard reader.startReading(),writer.startWriting() else {throw reader.error ?? writer.error ?? Problem("无法启动编码器")}
+        guard reader.startReading(),writer.startWriting() else {throw reader.error ?? writer.error ?? Problem(L("Cannot start the encoder."))}
         writer.startSession(atSourceTime:.zero)
         var last = -1
         while !streams.isEmpty {
@@ -127,18 +127,18 @@ enum Encoder {
                 if !sink.isReadyForMoreMediaData {continue}
                 advanced = true
                 guard let sample = source.copyNextSampleBuffer() else {sink.markAsFinished();streams.remove(at:i);continue}
-                guard sink.append(sample) else {throw writer.error ?? Problem("编码失败")}
+                guard sink.append(sample) else {throw writer.error ?? Problem(L("Encoding failed."))}
                 let ratio = sample.presentationTimeStamp.seconds/time.seconds
                 let percent = ratio.isFinite ? Int(min(1,max(0,ratio))*100) : 0
                 if percent > last { progress(Double(percent)/100);last=percent }
             }
             if !advanced { try await Task.sleep(for:.milliseconds(3)) }
         }
-        guard reader.status == .completed else {throw reader.error ?? Problem("读取未完成")}
+        guard reader.status == .completed else {throw reader.error ?? Problem(L("Reading did not finish."))}
         await writer.finishWriting()
-        guard writer.status == .completed else {throw writer.error ?? Problem("输出失败")}
+        guard writer.status == .completed else {throw writer.error ?? Problem(L("Output failed."))}
         let check = try await Clip(out)
-        guard check.size == size,check.hdr == first.hdr,(!audio || check.audio != nil),abs(check.duration.seconds-time.seconds)<0.2 else {throw Problem("输出验证未通过，原件已保留")}
+        guard check.size == size,check.hdr == first.hdr,(!audio || check.audio != nil),abs(check.duration.seconds-time.seconds)<0.2 else {throw Problem(L("Output verification failed. Originals were preserved."))}
         let generator = AVAssetImageGenerator(asset:check.asset)
         _ = try await generator.image(at:.zero)
         try Task.checkCancellation()

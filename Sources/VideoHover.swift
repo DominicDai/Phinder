@@ -8,7 +8,7 @@ struct VideoSampler {
     init(url: URL) async throws {
         let asset = AVURLAsset(url: url)
         duration = try await asset.load(.duration).seconds
-        guard duration.isFinite, duration > 0 else { throw Problem("无法读取时长") }
+        guard duration.isFinite, duration > 0 else { throw Problem(L("Cannot read duration.")) }
         generator = AVAssetImageGenerator(asset: asset)
         generator.maximumSize = CGSize(width: 384, height: 288)
         generator.appliesPreferredTrackTransform = true
@@ -73,7 +73,7 @@ struct VideoHover: View {
         }
         .onChange(of:item) { stop() }
         .onDisappear { stop() }
-        .help("停留后左右移动鼠标，预览视频不同位置")
+        .help(L("Hover and move horizontally to preview different frames."))
     }
 
     private func begin() {

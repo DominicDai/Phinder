@@ -11,45 +11,87 @@ enum CompressionQuality: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .compact: "大幅压缩"
-        case .balanced: "平衡"
-        case .high: "高质量"
+        case .compact: L("Smallest Size")
+        case .balanced: L("Balanced")
+        case .high: L("High Quality")
         }
     }
 }
 
 struct Preferences: View {
+    let canRestart: @MainActor () -> Bool
     @AppStorage(Preference.counts) private var counts = true
     @AppStorage(Preference.hover) private var hover = true
     @AppStorage(Preference.quality) private var quality = CompressionQuality.balanced
 
+    @AppStorage(Language.key) private var language = "en"
+    @State private var prompt = false
+    @State private var error = ""
+
     var body: some View {
         Form {
-            Section("浏览") {
-                Toggle("在筛选项中显示文件数量", isOn: $counts)
-                Toggle("悬停在视频缩略图上时预览", isOn: $hover)
+            Section(L("General")) {
+                Picker(L("Language"), selection: $language) {
+                    Text(verbatim: "English").tag("en")
+                    Text(verbatim: "简体中文").tag("zh-Hans")
+                }
+                if language != Language.current {
+                    Button(L("Restart Now")) { prompt = true }
+                }
+            }
+            Section(L("Browsing")) {
+                Toggle(L("Show file counts in filters"), isOn: $counts)
+                Toggle(L("Preview videos on hover"), isOn: $hover)
             }
             Section {
-                Picker("默认压缩画质", selection: $quality) {
+                Picker(L("Default compression quality"), selection: $quality) {
                     ForEach(CompressionQuality.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
             } header: {
-                Text("视频")
+                Text(L("Videos"))
             } footer: {
-                Text("下次打开视频工作台时生效，仍可为单次任务调整画质。")
+                Text(L("Applies when you next open Video Workshop. You can still change quality for each job."))
             }
             HStack {
                 Spacer()
-                Button("恢复默认设置") {
+                Button(L("Restore Defaults")) {
+                    language = "en"
                     counts = true
                     hover = true
                     quality = .balanced
                 }
-                .disabled(counts && hover && quality == .balanced)
+                .disabled(language == "en" && counts && hover && quality == .balanced)
             }.listRowBackground(Color.clear)
         }
         .formStyle(.grouped)
-        .frame(width: 430)
-        .frame(height: 310)
+        .frame(minWidth: 520, idealWidth: 520, minHeight: 420, idealHeight: 460)
+        .onChange(of: language) {
+            Language.select(language)
+            prompt = language != Language.current
+        }
+        .alert(L("Restart Phinder to apply the new language."), isPresented: $prompt) {
+            Button(L("Later"), role: .cancel) {}
+            Button(L("Restart Now")) { restart() }
+        }
+        .alert(L("Notice"), isPresented: Binding(get: { !error.isEmpty }, set: { if !$0 { error = "" } })) {
+            Button(L("OK")) {}
+        } message: { Text(error) }
+    }
+
+    private func restart() {
+        DispatchQueue.main.async {
+            guard canRestart() else {
+                error = L("Finish active tasks and close sheets before restarting.")
+                return
+            }
+            let config = NSWorkspace.OpenConfiguration()
+            config.createsNewApplicationInstance = true
+            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { app, failure in
+                Task { @MainActor in
+                    if app != nil { NSApp.terminate(nil) }
+                    else { error = failure?.localizedDescription ?? L("Notice") }
+                }
+            }
+        }
     }
 }

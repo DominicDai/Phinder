@@ -161,7 +161,10 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
     var pane:Pane { panes[active] }
     var changes = [[Change]]()
     var message = ""
-    var reviewing = false; var archive = false; var busy = false
+    var reviewing = false; var archive = false; var busy = false {
+        didSet { if busy != oldValue { Self.busyCount += busy ? 1 : -1 } }
+    }
+    static private(set) var busyCount = 0
     var quick:URL?
     var cut = [URL]()
     var pick: [Item] {
@@ -226,7 +229,7 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
                         case .move(let dir), .copy(let dir):
                             let out = try Files.target(dir,src.lastPathComponent)
                             if case .copy = action {
-                                guard !out.standardizedFileURL.path.hasPrefix(src.standardizedFileURL.path+"/") else { throw Problem("不能复制到自身") }
+                                guard !out.standardizedFileURL.path.hasPrefix(src.standardizedFileURL.path+"/") else { throw Problem(L("Cannot copy a folder into itself.")) }
                                 try Files.fm.copyItem(at:src,to:out); changes.append(Change(out,nil))
                             } else { try Files.move(src,to:out); changes.append(Change(out,src)) }
                         }
@@ -261,7 +264,7 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
                     let metadata = try? await asset.load(.creationDate)
                     let recorded = try? await metadata?.load(.dateValue)
                     let fallback = try item.url.resourceValues(forKeys:[.creationDateKey]).creationDate
-                    guard let date = recorded ?? fallback else { throw Problem("缺少时间信息") }
+                    guard let date = recorded ?? fallback else { throw Problem(L("Missing timestamp.")) }
                     let dest = try Files.stamped(item.url,date:date)
                     if dest != item.url { try Files.move(item.url,to:dest); batch.append(Change(dest,item.url)) }
                 } catch { message = error.localizedDescription; break }

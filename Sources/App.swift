@@ -2,19 +2,32 @@ import SwiftUI
 import QuickLook
 import AVKit
 
-@main struct Phinder: App {
+@main struct Launcher {
+    @MainActor static func main() {
+        Language.select(Language.current)
+        Phinder.main()
+    }
+}
+
+struct Phinder: App {
     var body:some Scene {
         WindowGroup {
-            Desktop()
+            Desktop().environment(\.locale, Locale(identifier: Language.current))
                 .frame(minWidth:870,minHeight:570)
         }.defaultSize(width:1160,height:750)
         .commands {
             CommandGroup(replacing: .appInfo) {
-                Button("关于 Phinder") { About.show() }
+                Button(L("About Phinder")) { About.show() }
             }
             CommandGroup(replacing: .undoRedo) {}
         }
-        Settings { Preferences() }
+        Settings { Preferences(canRestart: RestartCheck.canRestart) }
+    }
+}
+
+@MainActor enum RestartCheck {
+    static func canRestart() -> Bool {
+        Workspace.busyCount == 0 && !NSApp.windows.contains { $0.attachedSheet != nil }
     }
 }
 
@@ -53,28 +66,28 @@ struct Desktop:View {
             else {
                 NavigationSplitView {
                     List {
-                        Section("个人") {
+                        Section(L("Personal")) {
                             ForEach(["","Desktop","Downloads","Documents","Pictures","Movies"],id:\.self) { key in
                                 let dir = Files.fm.homeDirectoryForCurrentUser.appendingPathComponent(key)
-                                place(dir,["":"house","Desktop":"desktopcomputer","Downloads":"arrow.down.circle","Documents":"doc","Pictures":"photo","Movies":"film"][key]!)
+                                place(dir,["":"house","Desktop":"desktopcomputer","Downloads":"arrow.down.circle","Documents":"doc","Pictures":"photo","Movies":"film"][key]!, title: L(key.isEmpty ? "Home" : key))
                             }
                         }
-                        Section("收藏") {
+                        Section(L("Favorites")) {
                             ForEach(favorites.components(separatedBy:"\n").filter{ !$0.isEmpty },id:\.self) { path in
                                 place(URL(fileURLWithPath:path),"star")
-                                    .contextMenu { Button("取消收藏"){ favorites = favorites.components(separatedBy:"\n").filter{$0 != path}.joined(separator:"\n") } }
+                                    .contextMenu { Button(L("Remove from Favorites")){ favorites = favorites.components(separatedBy:"\n").filter{$0 != path}.joined(separator:"\n") } }
                             }
                             let saved = favorites.components(separatedBy:"\n").contains(w.pane.dir.path)
                             Button {
                                 favorites += "\n" + w.pane.dir.path
                             } label: {
-                                sidebarLabel(saved ? "已收藏" : "收藏当前目录", saved ? "checkmark.circle" : "plus.circle")
+                                sidebarLabel(saved ? L("Favorited") : L("Add to Favorites"), saved ? "checkmark.circle" : "plus.circle")
                             }
                             .buttonStyle(.plain)
                             .disabled(saved)
-                            .help(saved ? "当前文件夹已收藏，右键点击收藏项可移除" : "将当前文件夹添加到收藏")
+                            .help(saved ? L("Already added. Right-click the favorite to remove it.") : L("Add the current folder to Favorites"))
                         }
-                        Section("磁盘") {
+                        Section(L("Volumes")) {
                             ForEach(Files.fm.mountedVolumeURLs(includingResourceValuesForKeys:nil,options:.skipHiddenVolumes) ?? [],id:\.self) { place($0,"externaldrive") }
                         }
                     }.listStyle(.sidebar).navigationSplitViewColumnWidth(min:145,ideal:175,max:250)
@@ -95,46 +108,46 @@ struct Desktop:View {
         .navigationTitle("Phinder")
         .toolbar {
             if !w.reviewing {
-                Button("打开文件夹",systemImage:"folder"){ if let url = w.choose(){ w.pane.open(url) } }.keyboardShortcut("o")
-                    .help("打开文件夹（⌘O）\n选择一个文件夹，在当前面板中打开。")
+                Button(L("Open Folder"),systemImage:"folder"){ if let url = w.choose(){ w.pane.open(url) } }.keyboardShortcut("o")
+                    .help(L("Open Folder (⌘O)\nChoose a folder for this pane."))
                 Menu {
                     ForEach(1...6,id:\.self) { n in
-                        Button("\(n) 个面板") { w.active = min(w.active,n-1); w.count = n; panels = n }
+                        Button(n == 1 ? L("1 Pane") : LF("%d Panes",n)) { w.active = min(w.active,n-1); w.count = n; panels = n }
                             .keyboardShortcut(KeyEquivalent(Character(String(n))))
                     }
-                } label:{ Label("\(w.count) 面板",systemImage:"rectangle.split.3x1") }
-                    .help("切换布局（⌘1–⌘6）\n在当前窗口中并排查看 1 至 6 个文件夹。")
-                Button("选片",systemImage:"rectangle.on.rectangle.angled"){ w.review() }.disabled(w.media.isEmpty)
-                    .help("选片\n大图浏览照片和视频，可逐项筛选或移动到归档文件夹。")
-                Button("快速查看",systemImage:"eye"){ focusFiles(); w.preview() }.disabled(w.pick.isEmpty)
-                    .help("快速查看（空格）\n使用系统快速查看预览选中的文件。")
-                Button("新建文件夹",systemImage:"folder.badge.plus"){ ask(true) }.keyboardShortcut("n",modifiers:[.command,.shift])
-                    .help("新建文件夹（⇧⌘N）\n在当前目录中创建并命名一个文件夹。")
+                } label:{ Label(w.count == 1 ? L("1 Pane") : LF("%d Panes",w.count),systemImage:"rectangle.split.3x1") }
+                    .help(L("Layout (⌘1–⌘6)\nShow one to six folders in this window."))
+                Button(L("Review"),systemImage:"rectangle.on.rectangle.angled"){ w.review() }.disabled(w.media.isEmpty)
+                    .help(L("Review\nBrowse photos and videos at full size and move picks to an archive folder."))
+                Button(L("Quick Look"),systemImage:"eye"){ focusFiles(); w.preview() }.disabled(w.pick.isEmpty)
+                    .help(L("Quick Look (Space)\nPreview selected files."))
+                Button(L("New Folder"),systemImage:"folder.badge.plus"){ ask(true) }.keyboardShortcut("n",modifiers:[.command,.shift])
+                    .help(L("New Folder (⇧⌘N)\nCreate and name a folder here."))
             }
-            Button("视频压缩与合并",systemImage:"film.stack"){exportURLs=w.pick.filter(\.video).map(\.url)}.disabled(!w.pick.contains(where:{$0.video}))
-                .help("视频压缩与合并\n选中视频后，选择画质逐段压缩，或调整顺序后合并。")
-            Button("按拍摄时间命名",systemImage:"calendar.badge.clock"){w.stamp()}.disabled(!w.pick.contains(where:{$0.video}))
-                .help("按拍摄时间命名\n直接按拍摄时间重命名选中的视频，缺失时使用文件创建时间。")
-            Button("移入废纸篓",systemImage:"trash"){w.perform(.trash)}.disabled(editing || w.pick.isEmpty || w.busy).keyboardShortcut(.delete)
-                .help("移入废纸篓（⌘Delete）\n将选中的项目移到废纸篓，可按 ⌘Z 撤销。")
-            Button("撤销",systemImage:"arrow.uturn.backward"){ w.undo() }.disabled(editing || w.changes.isEmpty).keyboardShortcut("z")
-                .help("撤销（⌘Z）\n撤销当前窗口中上一次可恢复的文件操作。")
+            Button(L("Compress or Merge Videos"),systemImage:"film.stack"){exportURLs=w.pick.filter(\.video).map(\.url)}.disabled(!w.pick.contains(where:{$0.video}))
+                .help(L("Compress or Merge Videos\nChoose quality and compress individually or reorder and merge."))
+            Button(L("Rename by Capture Time"),systemImage:"calendar.badge.clock"){w.stamp()}.disabled(!w.pick.contains(where:{$0.video}))
+                .help(L("Rename by Capture Time\nRename selected videos using capture time or file creation time if unavailable."))
+            Button(L("Move to Trash"),systemImage:"trash"){w.perform(.trash)}.disabled(editing || w.pick.isEmpty || w.busy).keyboardShortcut(.delete)
+                .help(L("Move to Trash (⌘Delete)\nUndo with ⌘Z."))
+            Button(L("Undo"),systemImage:"arrow.uturn.backward"){ w.undo() }.disabled(editing || w.changes.isEmpty).keyboardShortcut("z")
+                .help(L("Undo (⌘Z)\nUndo the last reversible file operation in this window."))
             if w.busy { ProgressView().controlSize(.small) }
             if !w.reviewing {
-                Button("搜索", systemImage:"magnifyingglass") {
+                Button(L("Search"), systemImage:"magnifyingglass") {
                     searchOpen = true
                     focus = .search
-                }.keyboardShortcut("f").help("搜索当前文件夹（⌘F）")
+                }.keyboardShortcut("f").help(L("Search This Folder (⌘F)"))
                 if searchOpen {
                     HStack(spacing:4) {
-                        TextField("搜索当前文件夹", text:Binding(get:{w.pane.query},set:{w.pane.query=$0}))
+                        TextField(L("Search This Folder"), text:Binding(get:{w.pane.query},set:{w.pane.query=$0}))
                             .textFieldStyle(.roundedBorder).frame(width:165)
                             .focused($focus,equals:.search)
                             .onAppear { focus = .search }
                             .onSubmit { focusFiles() }
                             .onExitCommand { closeSearch() }
-                        Button("关闭搜索",systemImage:"xmark.circle.fill") { closeSearch() }
-                            .buttonStyle(.plain).labelStyle(.iconOnly).help("清除并关闭搜索（Esc）")
+                        Button(L("Close Search"),systemImage:"xmark.circle.fill") { closeSearch() }
+                            .buttonStyle(.plain).labelStyle(.iconOnly).help(L("Clear and Close Search (Esc)"))
                     }
                 }
             }
@@ -142,11 +155,11 @@ struct Desktop:View {
         .background {
             if !w.reviewing && !editing {
                 HStack {
-                    Button("复制"){w.copy(false)}.keyboardShortcut("c")
-                    Button("剪切"){w.copy(true)}.keyboardShortcut("x")
-                    Button("粘贴"){w.paste()}.keyboardShortcut("v")
-                    Button("全选"){w.pane.selected = Set(w.pane.visible.map(\.url))}.keyboardShortcut("a")
-                    Button("刷新"){w.pane.refresh()}.keyboardShortcut("r")
+                    Button(L("Copy")){w.copy(false)}.keyboardShortcut("c")
+                    Button(L("Cut")){w.copy(true)}.keyboardShortcut("x")
+                    Button(L("Paste")){w.paste()}.keyboardShortcut("v")
+                    Button(L("Select All")){w.pane.selected = Set(w.pane.visible.map(\.url))}.keyboardShortcut("a")
+                    Button(L("Refresh")){w.pane.refresh()}.keyboardShortcut("r")
                 }.opacity(0).frame(width:0,height:0).clipped()
             }
         }
@@ -165,11 +178,11 @@ struct Desktop:View {
         .onChange(of:w.reviewing) { if !w.reviewing { focusFiles() } }
         .onChange(of:prompt) { if prompt.isEmpty { focusFiles() } }
         .alert(prompt,isPresented:Binding(get:{!prompt.isEmpty},set:{if !$0 {prompt=""}})) {
-            TextField("名称",text:$name)
-            Button("取消",role:.cancel){}
-            Button("好"){w.perform(creating ? .mkdir(name) : .rename(name))}
+            TextField(L("Name"),text:$name)
+            Button(L("Cancel"),role:.cancel){}
+            Button(L("OK")){w.perform(creating ? .mkdir(name) : .rename(name))}
         }
-        .alert("操作提示",isPresented:Binding(get:{!w.message.isEmpty},set:{if !$0 {w.message=""}})) { Button("好"){} } message:{Text(w.message)}
+        .alert(L("Notice"),isPresented:Binding(get:{!w.message.isEmpty},set:{if !$0 {w.message=""}})) { Button(L("OK")){} } message:{Text(w.message)}
         .onAppear {
             guard !restored else { return }
             restored = true
@@ -199,10 +212,10 @@ struct Desktop:View {
             .contentShape(Rectangle())
     }
 
-    func place(_ url:URL,_ icon:String)->some View {
-        Button { w.pane.open(url); focusFiles() } label:{ sidebarLabel(Files.fm.displayName(atPath:url.path), icon) }.buttonStyle(.plain)
+    func place(_ url:URL,_ icon:String, title: String? = nil)->some View {
+        Button { w.pane.open(url); focusFiles() } label:{ sidebarLabel(title ?? Files.fm.displayName(atPath:url.path), icon) }.buttonStyle(.plain)
     }
-    func ask(_ create:Bool) { creating=create; name = create ? "新建文件夹" : w.pick.first?.name ?? ""; prompt = create ? "新建文件夹" : "重命名" }
+    func ask(_ create:Bool) { creating=create; name = create ? L("New Folder") : w.pick.first?.name ?? ""; prompt = create ? L("New Folder") : L("Rename") }
     func panel(_ i:Int)->some View {
         Browser(p:w.panes[i],w:w,index:i,rename:{ask(false)},focus:$focus,
                 activate:{ w.active=i; focusFiles() },closeSearch:closeSearch)
@@ -240,14 +253,14 @@ struct Browser:View {
             }.overlay {
                 if p.loading { DelayedProgress() }
                 else if !p.error.isEmpty { Text(p.error).padding() }
-                else if entries.isEmpty { Text("没有项目").foregroundStyle(.secondary) }
+                else if entries.isEmpty { Text(L("No Items")).foregroundStyle(.secondary) }
             }
             Divider()
             HStack {
-                Text("\(entries.count) 项").font(.caption).foregroundStyle(.secondary)
+                Text(entries.count == 1 ? L("1 item") : LF("%d items",entries.count)).font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 if !p.selected.isEmpty {
-                    Text("选中 \(p.selected.count)").font(.caption).foregroundStyle(Color.accentColor)
+                    Text(LF("%d selected",p.selected.count)).font(.caption).foregroundStyle(Color.accentColor)
                 }
                 if p.grid {Slider(value:$p.width,in:72...188).frame(width:90).controlSize(.small)}
             }.padding(8)
@@ -326,16 +339,16 @@ struct Browser:View {
             }
         }
         .draggable(FileDrag(urls:p.batch(for:item.url))) {
-            Label(p.selected.count > 1 && p.selected.contains(item.url) ? "移动 \(p.selected.count) 项" : item.name, systemImage:"doc.on.doc")
+            Label(p.selected.count > 1 && p.selected.contains(item.url) ? LF("Move %d items",p.selected.count) : item.name, systemImage:"doc.on.doc")
                 .padding(10).background(.regularMaterial,in:RoundedRectangle(cornerRadius:8))
         }
         .contextMenu {
-            Button("快速查看"){activate();w.quick=item.url}
-            Button("显示简介") { info = item }
-            Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting(p.batch(for:item.url)) }
-            Button("复制路径") { PathBar.copy(p.batch(for:item.url).map(\.path).joined(separator:"\n")) }
+            Button(L("Quick Look")){activate();w.quick=item.url}
+            Button(L("Get Info")) { info = item }
+            Button(L("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting(p.batch(for:item.url)) }
+            Button(L("Copy Path")) { PathBar.copy(p.batch(for:item.url).map(\.path).joined(separator:"\n")) }
             if !item.folder {
-                Menu("打开方式") {
+                Menu(L("Open With")) {
                     ForEach(NSWorkspace.shared.urlsForApplications(toOpen:item.url), id: \.self) { app in
                         Button(Files.fm.displayName(atPath:app.path)) {
                             NSWorkspace.shared.open([item.url], withApplicationAt:app, configuration:.init()) { _, error in
@@ -346,9 +359,9 @@ struct Browser:View {
                 }
             }
             Divider()
-            Button("重命名"){w.active=index;p.selected=[item.url];rename()}
-            Button("复制"){w.active=index;p.selected=Set(p.batch(for:item.url));w.copy(false)}
-            Button("移入废纸篓（\(p.batch(for:item.url).count) 项）"){w.active=index;w.perform(.trash,p.batch(for:item.url))}
+            Button(L("Rename")){w.active=index;p.selected=[item.url];rename()}
+            Button(L("Copy")){w.active=index;p.selected=Set(p.batch(for:item.url));w.copy(false)}
+            Button(LF("Move to Trash (%d)",p.batch(for:item.url).count)){w.active=index;w.perform(.trash,p.batch(for:item.url))}
         }
     }
 }

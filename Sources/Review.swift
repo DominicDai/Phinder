@@ -7,25 +7,25 @@ struct Review:View {
         HSplitView {
             VStack {
                 HStack {
-                    Button("返回浏览",systemImage:"chevron.left"){w.reviewing=false}.keyboardShortcut(.cancelAction)
+                    Button(L("Back to Browser"),systemImage:"chevron.left"){w.reviewing=false}.keyboardShortcut(.cancelAction)
                     Spacer()
-                    Text(w.current?.name ?? "没有可预览的项目")
+                    Text(w.current?.name ?? L("Nothing to Preview"))
                     if let index = w.pane.currentIndex {
                         Text("\(index + 1) / \(w.media.count)").monospacedDigit().foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("归档",systemImage:"sidebar.right"){w.archive.toggle()}
+                    Button(L("Archive"),systemImage:"sidebar.right"){w.archive.toggle()}
                 }.padding()
                 Group {
                     if let item = w.current {
                         if item.video { VideoPlayer(player:player) }
                         else { PhotoView(item:item) { w.preview() }.id(item) }
-                    } else {Text("已浏览完毕")}
+                    } else {Text(L("Review Complete"))}
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
                 HStack {
-                    Button("上一项",systemImage:"chevron.left"){w.step(-1)}.keyboardShortcut(.leftArrow,modifiers:[])
-                    Button("快速查看"){w.preview()}.keyboardShortcut(.space,modifiers:[])
-                    Button("下一项",systemImage:"chevron.right"){w.step(1)}.keyboardShortcut(.rightArrow,modifiers:[])
+                    Button(L("Previous"),systemImage:"chevron.left"){w.step(-1)}.keyboardShortcut(.leftArrow,modifiers:[])
+                    Button(L("Quick Look")){w.preview()}.keyboardShortcut(.space,modifiers:[])
+                    Button(L("Next"),systemImage:"chevron.right"){w.step(1)}.keyboardShortcut(.rightArrow,modifiers:[])
                 }
                 ScrollViewReader { reader in
                     ScrollView(.horizontal) {
@@ -41,12 +41,12 @@ struct Review:View {
             }.background(Color(white:0.09)).environment(\.colorScheme,.dark)
             if w.archive {
                 VStack(alignment:.leading) {
-                    Text("移动至").font(.headline)
+                    Text(L("Move To")).font(.headline)
                     ForEach(w.panes.prefix(w.count).filter{$0.dir != w.pane.dir}) { dest in
                         Button(dest.dir.lastPathComponent,systemImage:"folder"){w.perform(.move(dest.dir))}
                             .help(dest.dir.path).dropDestination(for:URL.self){ urls,_ in w.perform(.move(dest.dir),urls);return true }
                     }
-                    Button("选择文件夹…"){if let url=w.choose(){w.perform(.move(url))}}
+                    Button(L("Choose Folder…")){if let url=w.choose(){w.perform(.move(url))}}
                     Spacer()
                 }.padding().frame(minWidth:160,idealWidth:210)
             }

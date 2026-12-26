@@ -20,12 +20,12 @@ struct PathBar: View {
                         }
                         Button(Files.fm.displayName(atPath: url.path)) {
                             if url != p.dir { p.open(url) }
-                        }.help("前往 " + url.path)
+                        }.help(L("Go to ") + url.path)
                     }
                 }.fixedSize()
             }.scrollIndicators(.hidden).defaultScrollAnchor(.trailing).defaultScrollAnchor(.leading, for: .alignment).id(p.dir)
-            Button("复制路径", systemImage: "doc.on.doc") { Self.copy(p.dir.path) }
-                .labelStyle(.iconOnly).help("复制当前文件夹的完整路径")
+            Button(L("Copy Path"), systemImage: "doc.on.doc") { Self.copy(p.dir.path) }
+                .labelStyle(.iconOnly).help(L("Copy the full path of this folder"))
         }.font(.caption).foregroundStyle(.secondary).buttonStyle(.plain)
     }
 }
@@ -44,23 +44,23 @@ struct FileDetails: View {
             }
             Divider()
             let values = try? item.url.resourceValues(forKeys: [.creationDateKey, .localizedTypeDescriptionKey])
-            LabeledContent("种类", value: values?.localizedTypeDescription ?? "—")
+            LabeledContent(L("Kind"), value: values?.localizedTypeDescription ?? "—")
             if !item.folder {
-                LabeledContent("大小", value: ByteCountFormatter.string(fromByteCount: Int64(item.size), countStyle: .file))
+                LabeledContent(L("Size"), value: ByteCountFormatter.string(fromByteCount: Int64(item.size), countStyle: .file))
             }
-            if let dimensions { LabeledContent("分辨率", value: dimensions) }
+            if let dimensions { LabeledContent(L("Resolution"), value: dimensions) }
             if let photo {
                 ForEach(photo.fields.indices, id: \.self) { i in
                     LabeledContent(photo.fields[i].0, value:photo.fields[i].1)
                 }
             }
-            LabeledContent("创建时间", value: values?.creationDate?.formatted() ?? "—")
-            LabeledContent("修改时间", value: item.date == .distantPast ? "—" : item.date.formatted())
+            LabeledContent(L("Created"), value: values?.creationDate?.formatted() ?? "—")
+            LabeledContent(L("Modified"), value: item.date == .distantPast ? "—" : item.date.formatted())
             Text(item.url.path).textSelection(.enabled).foregroundStyle(.secondary)
             HStack {
-                Button("复制路径") { PathBar.copy(item.url.path) }
+                Button(L("Copy Path")) { PathBar.copy(item.url.path) }
                 Spacer()
-                Button("完成") { dismiss() }.keyboardShortcut(.defaultAction)
+                Button(L("Done")) { dismiss() }.keyboardShortcut(.defaultAction)
             }
         }.padding(22).frame(width: 420)
         .task {

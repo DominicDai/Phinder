@@ -12,24 +12,24 @@ for cpu in "$@"; do
     dir=".build/tests-$cpu"
     mkdir -p "$dir"
     flags=(-target "$cpu-apple-macosx$minimum" -swift-version 5)
-    swiftc "${flags[@]}" Sources/Preferences.swift Tests/PreferencesChecks.swift -o "$dir/preferences"
+    swiftc "${flags[@]}" Sources/Language.swift Sources/Preferences.swift Tests/PreferencesChecks.swift -o "$dir/preferences"
     "$dir/preferences"
-    swiftc "${flags[@]}" Sources/Architecture.swift Tests/ArchitectureChecks.swift -o "$dir/architecture"
+    swiftc "${flags[@]}" Sources/Language.swift Sources/Architecture.swift Tests/ArchitectureChecks.swift -o "$dir/architecture"
     if [[ "$cpu" == x86_64 && "$(uname -m)" == arm64 ]]; then
         "$dir/architecture" --translated
     else
         "$dir/architecture"
     fi
-    swiftc "${flags[@]}" Sources/{Architecture,About}.swift Tests/AboutChecks.swift -o "$dir/about"
+    swiftc "${flags[@]}" Sources/Language.swift Sources/{Architecture,About}.swift Tests/AboutChecks.swift -o "$dir/about"
     "$dir/about"
-    swiftc "${flags[@]}" Sources/Files.swift Tests/Checks.swift -o "$dir/check"
+    swiftc "${flags[@]}" Sources/Language.swift Sources/Files.swift Tests/Checks.swift -o "$dir/check"
     "$dir/check" --trash
-    swiftc "${flags[@]}" Sources/{Files,Encoder,Thumbnail,VideoHover}.swift Tests/Video.swift -o "$dir/video"
+    swiftc "${flags[@]}" Sources/Language.swift Sources/{Files,Encoder,Thumbnail,VideoHover}.swift Tests/Video.swift -o "$dir/video"
     "$dir/video"
-    swiftc "${flags[@]}" Sources/{Files,PhotoView}.swift Tests/PhotoChecks.swift -o "$dir/photo"
+    swiftc "${flags[@]}" Sources/Language.swift Sources/{Files,PhotoView}.swift Tests/PhotoChecks.swift -o "$dir/photo"
     "$dir/photo"
-    swiftc "${flags[@]}" Sources/{Files,Workspace,Layout}.swift Tests/LayoutChecks.swift -o "$dir/layout"
+    swiftc "${flags[@]}" Sources/Language.swift Sources/{Files,Workspace,Layout}.swift Tests/LayoutChecks.swift -o "$dir/layout"
     "$dir/layout"
-    swiftc "${flags[@]}" Sources/{Files,Thumbnail}.swift Tests/ThumbnailChecks.swift -o "$dir/thumbnail"
+    swiftc "${flags[@]}" Sources/Language.swift Sources/{Files,Thumbnail}.swift Tests/ThumbnailChecks.swift -o "$dir/thumbnail"
     "$dir/thumbnail"
 done

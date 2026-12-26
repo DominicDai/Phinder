@@ -21,7 +21,7 @@ import UniformTypeIdentifiers
         let info = PhotoInfo(file)!
         precondition(info.pixels == CGSize(width:900,height:1600))
         let labels = info.fields.map { $0.1 }
-        precondition(labels.contains("Test Camera") && labels.contains("ISO 200") && labels.contains("1/125 秒"))
+        precondition(labels.contains("Test Camera") && labels.contains("ISO 200") && labels.contains("1/125 s"))
         let small = PhotoInfo.decode(file,maxPixels:800)!
         let full = PhotoInfo.decode(file,maxPixels:1600)!
         precondition(small.width == 450 && small.height == 800)

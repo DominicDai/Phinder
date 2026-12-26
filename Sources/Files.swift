@@ -50,9 +50,9 @@ struct Problem: LocalizedError {
 enum Files {
     static let fm = FileManager.default
     static func target(_ dir:URL, _ name:String) throws -> URL {
-        guard !name.isEmpty, ![".",".."].contains(name), !name.contains("/"), !name.contains("\0") else { throw Problem("文件名无效") }
+        guard !name.isEmpty, ![".",".."].contains(name), !name.contains("/"), !name.contains("\0") else { throw Problem(L("Invalid filename.")) }
         let url = dir.appendingPathComponent(name)
-        guard !fm.fileExists(atPath:url.path) else { throw Problem("已存在同名文件：\(name)，未覆盖。") }
+        guard !fm.fileExists(atPath:url.path) else { throw Problem(LF("“%@” already exists. Nothing was overwritten.",name)) }
         return url
     }
     static func stamped(_ source:URL, date:Date, zone:TimeZone = .current) throws -> URL {
@@ -67,17 +67,17 @@ enum Files {
             if source.lastPathComponent == name { return source }
             if let result = try? target(source.deletingLastPathComponent(),name) { return result }
         }
-        throw Problem("没有可用的文件名")
+        throw Problem(L("No available filename."))
     }
     static func move(_ source:URL, to dest:URL) throws {
         let root = source.resolvingSymlinksInPath().standardizedFileURL.path + "/"
-        guard !dest.deletingLastPathComponent().resolvingSymlinksInPath().appendingPathComponent(dest.lastPathComponent).standardizedFileURL.path.hasPrefix(root) else { throw Problem("无法移入自身") }
+        guard !dest.deletingLastPathComponent().resolvingSymlinksInPath().appendingPathComponent(dest.lastPathComponent).standardizedFileURL.path.hasPrefix(root) else { throw Problem(L("Cannot move a folder into itself.")) }
         try fm.moveItem(at:source,to:dest)
     }
     static func trash(_ url:URL) throws -> URL {
         var result:NSURL?
         try fm.trashItem(at:url,resultingItemURL:&result)
-        guard let result else { throw Problem("废纸篓无法提供恢复路径") }
+        guard let result else { throw Problem(L("Trash did not provide a recovery path.")) }
         return result as URL
     }
 }
@@ -93,10 +93,10 @@ struct Change {
     }
     func undo() throws {
         let info = try Files.fm.attributesOfItem(atPath:current.path)
-        guard let inode, info[.systemFileNumber] as? NSNumber == inode else { throw Problem("文件身份已变化，无法撤销") }
+        guard let inode, info[.systemFileNumber] as? NSNumber == inode else { throw Problem(L("File identity changed. Cannot undo.")) }
         if let original { try Files.move(current,to:original) }
         else {
-            if info[.type] as? FileAttributeType == .typeDirectory, !(try Files.fm.contentsOfDirectory(atPath:current.path)).isEmpty { throw Problem("文件夹非空，已保留") }
+            if info[.type] as? FileAttributeType == .typeDirectory, !(try Files.fm.contentsOfDirectory(atPath:current.path)).isEmpty { throw Problem(L("Folder is not empty and was preserved.")) }
             _ = try Files.trash(current)
         }
     }

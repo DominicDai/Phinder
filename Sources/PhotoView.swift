@@ -15,20 +15,20 @@ struct PhotoInfo {
         let tiff = info[kCGImagePropertyTIFFDictionary] as? [CFString:Any]
         let exif = info[kCGImagePropertyExifDictionary] as? [CFString:Any]
         var values = [(String,String)]()
-        if let camera = tiff?[kCGImagePropertyTIFFModel] as? String { values.append(("相机",camera)) }
-        if let lens = exif?[kCGImagePropertyExifLensModel] as? String { values.append(("镜头",lens)) }
-        if let date = exif?[kCGImagePropertyExifDateTimeOriginal] as? String { values.append(("拍摄时间",date)) }
+        if let camera = tiff?[kCGImagePropertyTIFFModel] as? String { values.append((L("Camera"),camera)) }
+        if let lens = exif?[kCGImagePropertyExifLensModel] as? String { values.append((L("Lens"),lens)) }
+        if let date = exif?[kCGImagePropertyExifDateTimeOriginal] as? String { values.append((L("Capture Time"),date)) }
         if let iso = (exif?[kCGImagePropertyExifISOSpeedRatings] as? [NSNumber])?.first {
-            values.append(("感光度","ISO \(iso)"))
+            values.append((L("ISO"),"ISO \(iso)"))
         }
         if let aperture = exif?[kCGImagePropertyExifFNumber] as? Double {
-            values.append(("光圈",String(format:"ƒ/%.3g",aperture)))
+            values.append((L("Aperture"),String(format:"ƒ/%.3g",aperture)))
         }
         if let time = exif?[kCGImagePropertyExifExposureTime] as? Double, time > 0 {
-            values.append(("曝光时间",time < 0.5 ? String(format:"1/%.0f 秒",1/time) : String(format:"%.3g 秒",time)))
+            values.append((L("Exposure"),time < 0.5 ? String(format:L("1/%.0f s"),1/time) : String(format:L("%.3g s"),time)))
         }
         if let focal = exif?[kCGImagePropertyExifFocalLength] as? Double {
-            values.append(("焦距",String(format:"%.4g mm",focal)))
+            values.append((L("Focal Length"),String(format:"%.4g mm",focal)))
         }
         fields = values
     }
@@ -94,7 +94,7 @@ struct PhotoView: View {
                             offset = Self.clamp(next,image:size,viewport:bounds)
                         })
                 } else if failed {
-                    Button("系统快速查看",action:quickLook)
+                    Button(L("System Quick Look"),action:quickLook)
                 } else { ProgressView() }
             }
             .frame(width:bounds.width,height:bounds.height).clipped()
@@ -102,8 +102,8 @@ struct PhotoView: View {
             .onTapGesture(count:2) { toggle() }
             .overlay(alignment:.topTrailing) {
                 if image != nil {
-                    Button(actual ? "适应窗口" : "100%") { toggle() }
-                        .help("双击切换原始像素与适应窗口，放大后拖动画面")
+                    Button(actual ? L("Fit to Window") : "100%") { toggle() }
+                        .help(L("Double-click for actual size or fit. Drag to pan when zoomed."))
                         .padding(12)
                 }
             }

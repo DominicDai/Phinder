@@ -7,9 +7,9 @@ import Foundation
         precondition(Architecture.package([arm]).contains("arm64"))
         precondition(Architecture.package([intel]).contains("x86_64"))
         precondition(Architecture.package([intel, arm]).contains("Universal 2"))
-        precondition(Architecture.package(nil).contains("未识别"))
+        precondition(Architecture.package(nil).contains("Unknown"))
         #if arch(arm64)
-        precondition(Architecture.running.contains("arm64 原生"))
+        precondition(Architecture.running.contains("arm64 native"))
         #elseif arch(x86_64)
         precondition(Architecture.running.contains("x86_64"))
         if CommandLine.arguments.contains("--translated") {

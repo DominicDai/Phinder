@@ -6,7 +6,7 @@ struct PaneHeader: View {
     let index: Int
     let activate: () -> Void
     @AppStorage(Preference.counts) private var showCounts = true
-    private let titles = ["全部", "照片", "视频"]
+    private let titles = [L("All"), L("Photos"), L("Videos")]
 
     var body: some View {
         GeometryReader { geometry in
@@ -37,36 +37,36 @@ struct PaneHeader: View {
                 if !p.query.isEmpty {
                     Button { activate(); p.query = "" } label: {
                         Image(systemName:"magnifyingglass.circle.fill").foregroundStyle(Color.accentColor)
-                    }.help("清除搜索「\(p.query)」")
+                    }.help(LF("Clear search for “%@”",p.query))
                 }
                 if width >= 410 {
-                    Picker("筛选",selection:filter) {
+                    Picker(L("Filter"),selection:filter) {
                         ForEach(titles.indices,id:\.self) { i in
                             Text(showCounts && width >= 740 ? "\(titles[i]) \(p.counts[i])" : titles[i]).tag(i)
                         }
                     }.labelsHidden().pickerStyle(.segmented).fixedSize()
                 } else {
                     Menu {
-                        Picker("筛选",selection:filter) {
+                        Picker(L("Filter"),selection:filter) {
                             ForEach(titles.indices,id:\.self) { i in Text(showCounts ? "\(titles[i]) \(p.counts[i])" : titles[i]).tag(i) }
                         }
                     } label: { Text(titles[p.filter]) }
-                    .menuStyle(.borderlessButton).fixedSize().help("筛选全部、照片或视频")
+                    .menuStyle(.borderlessButton).fixedSize().help(L("Filter by photos or videos"))
                 }
                 if width >= 300 { viewToggle }
                 Menu {
                     if width < 360 { navigation; Divider() }
                     if width < 300 { viewToggle }
-                    Picker("排序",selection:$p.sort) {
-                        Text("名称").tag(0); Text("修改日期").tag(1); Text("大小").tag(2)
+                    Picker(L("Sort"),selection:$p.sort) {
+                        Text(L("Name")).tag(0); Text(L("Date Modified")).tag(1); Text(L("Size")).tag(2)
                     }
-                    Button("复制文件夹路径") { PathBar.copy(p.dir.path) }
-                    Button("在访达中打开") { NSWorkspace.shared.open(p.dir) }
-                    Button("刷新") { activate(); p.refresh() }
-                    Button("粘贴") { activate(); w.paste() }
+                    Button(L("Copy Folder Path")) { PathBar.copy(p.dir.path) }
+                    Button(L("Open in Finder")) { NSWorkspace.shared.open(p.dir) }
+                    Button(L("Refresh")) { activate(); p.refresh() }
+                    Button(L("Paste")) { activate(); w.paste() }
                     if w.count > 1 {
                         Divider()
-                        Menu("交换面板") {
+                        Menu(L("Swap Panes")) {
                             ForEach(0..<w.count,id:\.self) { other in
                                 if other != index {
                                     Button("\(other+1) · \(w.panes[other].dir.lastPathComponent)") {
@@ -75,10 +75,10 @@ struct PaneHeader: View {
                                 }
                             }
                         }
-                        Button("关闭此面板") { w.closePane(index) }
+                        Button(L("Close Pane")) { w.closePane(index) }
                     }
                 } label: { Image(systemName:"ellipsis.circle") }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("排序、路径与面板管理")
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(L("Sort, paths and pane options"))
             }
             .buttonStyle(.borderless).controlSize(.small)
             .frame(height:36).padding(.horizontal,9)
@@ -90,22 +90,22 @@ struct PaneHeader: View {
     }
 
     private var viewToggle: some View {
-        Button(p.grid ? "切换到列表" : "切换到图标",systemImage:p.grid ? "list.bullet":"square.grid.2x2") {
+        Button(p.grid ? L("List View") : L("Icon View"),systemImage:p.grid ? "list.bullet":"square.grid.2x2") {
             activate(); p.grid.toggle()
-        }.labelStyle(.iconOnly).help(p.grid ? "切换到列表" : "切换到图标")
+        }.labelStyle(.iconOnly).help(p.grid ? L("List View") : L("Icon View"))
     }
 
     @ViewBuilder private var navigation: some View {
-        Button("后退",systemImage:"chevron.left") {
+        Button(L("Back"),systemImage:"chevron.left") {
             activate()
             if let u=p.back.popLast(){p.forward.append(p.dir);p.open(u,history:false)}
-        }.disabled(p.back.isEmpty).help("后退").labelStyle(.iconOnly)
-        Button("前进",systemImage:"chevron.right") {
+        }.disabled(p.back.isEmpty).help(L("Back")).labelStyle(.iconOnly)
+        Button(L("Forward"),systemImage:"chevron.right") {
             activate()
             if let u=p.forward.popLast(){p.back.append(p.dir);p.open(u,history:false)}
-        }.disabled(p.forward.isEmpty).help("前进").labelStyle(.iconOnly)
-        Button("前往上级文件夹",systemImage:"arrow.up") {
+        }.disabled(p.forward.isEmpty).help(L("Forward")).labelStyle(.iconOnly)
+        Button(L("Enclosing Folder"),systemImage:"arrow.up") {
             activate(); p.open(p.dir.deletingLastPathComponent())
-        }.disabled(p.dir.path == "/").help("前往上级文件夹").labelStyle(.iconOnly)
+        }.disabled(p.dir.path == "/").help(L("Enclosing Folder")).labelStyle(.iconOnly)
     }
 }
