@@ -9,7 +9,23 @@ import AVKit
             Desktop()
                 .frame(minWidth:870,minHeight:570)
         }.defaultSize(width:1160,height:750)
-        .commands { CommandGroup(replacing:.undoRedo) {} }
+        .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("关于 Phinder") {
+                    let style = NSMutableParagraphStyle()
+                    style.alignment = .center
+                    style.lineSpacing = 5
+                    let package = Architecture.package(Bundle.main.executableArchitectures)
+                    let info = NSAttributedString(
+                        string: "当前运行 · \(Architecture.running)\n安装包 · \(package)",
+                        attributes: [.paragraphStyle: style, .font: NSFont.systemFont(ofSize: 12),
+                                     .foregroundColor: NSColor.labelColor]
+                    )
+                    NSApp.orderFrontStandardAboutPanel(options: [.credits: info])
+                }
+            }
+            CommandGroup(replacing: .undoRedo) {}
+        }
     }
 }
 

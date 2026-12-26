@@ -12,6 +12,12 @@ for cpu in "$@"; do
     dir=".build/tests-$cpu"
     mkdir -p "$dir"
     flags=(-target "$cpu-apple-macosx$minimum" -swift-version 5)
+    swiftc "${flags[@]}" Sources/Architecture.swift Tests/ArchitectureChecks.swift -o "$dir/architecture"
+    if [[ "$cpu" == x86_64 && "$(uname -m)" == arm64 ]]; then
+        "$dir/architecture" --translated
+    else
+        "$dir/architecture"
+    fi
     swiftc "${flags[@]}" Sources/Files.swift Tests/Checks.swift -o "$dir/check"
     "$dir/check" --trash
     swiftc "${flags[@]}" Sources/Files.swift Sources/Encoder.swift Tests/Video.swift -o "$dir/video"
