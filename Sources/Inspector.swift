@@ -38,7 +38,7 @@ struct FileDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Thumbnail(url: item.url).frame(width: 64, height: 64)
+                Thumbnail(item: item).frame(width: 64, height: 64)
                 Text(item.name).font(.title3.bold()).textSelection(.enabled)
             }
             Divider()

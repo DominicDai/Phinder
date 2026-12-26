@@ -26,4 +26,6 @@ for cpu in "$@"; do
     "$dir/video"
     swiftc "${flags[@]}" Sources/{Files,Workspace,Layout}.swift Tests/LayoutChecks.swift -o "$dir/layout"
     "$dir/layout"
+    swiftc "${flags[@]}" Sources/{Files,Thumbnail}.swift Tests/ThumbnailChecks.swift -o "$dir/thumbnail"
+    "$dir/thumbnail"
 done

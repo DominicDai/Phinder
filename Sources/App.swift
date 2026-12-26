@@ -1,6 +1,5 @@
 import SwiftUI
 import QuickLook
-import QuickLookThumbnailing
 import AVKit
 
 @main struct Phinder: App {
@@ -119,7 +118,7 @@ struct Desktop:View {
         .onAppear {
             guard !restored else { return }
             restored = true
-            defer { w.panes.prefix(w.count).forEach { $0.refresh() } }
+            defer { w.panes.prefix(w.count).forEach { $0.loadIfNeeded() } }
             if let savedLayout, let layout = try? JSONDecoder().decode(Layout.self, from: savedLayout) {
                 w.restore(layout)
                 return
@@ -130,7 +129,13 @@ struct Desktop:View {
         .onChange(of: w.layout) { _, layout in
             if restored { savedLayout = try? JSONEncoder().encode(layout) }
         }
-        .onReceive(NotificationCenter.default.publisher(for:.changedFiles)){_ in w.panes.prefix(w.count).forEach{$0.refresh()} }
+        .onReceive(NotificationCenter.default.publisher(for:.changedFiles)) { _ in
+            w.panes.prefix(w.count).forEach { $0.refresh() }
+        }
+        .onChange(of: w.count) { old, new in
+            if new < old { w.panes[new..<old].forEach { $0.releaseListing() } }
+            if new > old { w.panes[old..<new].forEach { $0.loadIfNeeded() } }
+        }
     }
     func place(_ url:URL,_ icon:String)->some View {
         Button { w.pane.open(url) } label:{ Label(Files.fm.displayName(atPath:url.path),systemImage:icon) }.buttonStyle(.plain)
@@ -215,15 +220,13 @@ struct Browser:View {
             w.perform(.move(p.dir),urls)
             return true
         } isTargeted:{over=$0}
-        .onAppear{if !p.loading {p.refresh()}}
+        .onAppear { p.loadIfNeeded() }
         .sheet(item:$info) { FileDetails(item:$0) }
-        .onChange(of:p.filter){p.selected=[];p.anchor=nil}
-        .onChange(of:p.query){p.selected=[];p.anchor=nil}
     }
     func cell(_ item:Item)->some View {
         let layout = p.grid ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
         return layout {
-            Thumbnail(url:item.url).frame(width:p.grid ? p.width*0.86:24,height:p.grid ? p.width*0.65:24)
+            Thumbnail(item:item).frame(width:p.grid ? p.width*0.86:24,height:p.grid ? p.width*0.65:24)
             Text(item.name).lineLimit(1).truncationMode(.middle).font(.callout)
             if !p.grid { Spacer(); if !item.folder {Text(ByteCountFormatter.string(fromByteCount:Int64(item.size),countStyle:.file)).foregroundStyle(.secondary).font(.caption)} }
         }.padding(5).frame(maxWidth:.infinity)
@@ -264,18 +267,5 @@ struct Browser:View {
             Button("复制"){w.active=index;p.selected=Set(p.batch(for:item.url));w.copy(false)}
             Button("移入废纸篓（\(p.batch(for:item.url).count) 项）"){w.active=index;w.perform(.trash,p.batch(for:item.url))}
         }
-    }
-}
-
-struct Thumbnail:View {
-    let url:URL
-    @State private var image:NSImage?
-    var body:some View {
-        Image(nsImage:image ?? NSWorkspace.shared.icon(forFile:url.path)).resizable().scaledToFit()
-            .task(id:url) {
-                let request = QLThumbnailGenerator.Request(fileAt:url,size:CGSize(width:300,height:240),scale:1,representationTypes:.all)
-                let result = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for:request)
-                if !Task.isCancelled {image = result?.nsImage}
-            }
     }
 }

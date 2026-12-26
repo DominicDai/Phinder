@@ -9,13 +9,35 @@ struct Item: Identifiable, Hashable {
     let date: Date
     let size: Int
     var id: URL { url }
-    var name: String { url.lastPathComponent }
+    let name: String
     static func scan(_ dir: URL) throws -> [Item] {
-        let keys: Set<URLResourceKey> = [.isDirectoryKey,.isPackageKey,.contentTypeKey,.contentModificationDateKey,.fileSizeKey]
-        return try FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:Array(keys),options:.skipsHiddenFiles).map { url in
+        let keys: Set<URLResourceKey> = [.isDirectoryKey,.isPackageKey,.contentModificationDateKey,.fileSizeKey]
+        var types: [String: (Bool, Bool)] = [:]
+        let urls = try FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:Array(keys),options:.skipsHiddenFiles)
+        return try urls.map { url in
+            try Task.checkCancellation()
             let v = try? url.resourceValues(forKeys:keys)
-            let type = UTType(filenameExtension:url.pathExtension.lowercased()) ?? v?.contentType
-            return Item(url:url, folder:v?.isDirectory == true && v?.isPackage != true, photo:type?.conforms(to:.image) == true || ["jpg","jpeg","heic","png","dng"].contains(url.pathExtension.lowercased()), video:type?.conforms(to:.movie) == true || ["mov","mp4","m4v","mkv","avi"].contains(url.pathExtension.lowercased()), date:v?.contentModificationDate ?? .distantPast,size:v?.fileSize ?? 0)
+            let ext = url.pathExtension.lowercased()
+            let folder = v?.isDirectory == true && v?.isPackage != true
+            let kind: (Bool, Bool)
+            if folder {
+                kind = (false, false)
+            } else if let known = types[ext] {
+                kind = known
+            } else {
+                let type = UTType(filenameExtension:ext)
+                kind = (type?.conforms(to:.image) == true || ["jpg","jpeg","heic","png","dng"].contains(ext),
+                        type?.conforms(to:.movie) == true || ["mov","mp4","m4v","mkv","avi"].contains(ext))
+                if !ext.isEmpty { types[ext] = kind }
+            }
+            var media = kind
+            if !folder && !kind.0 && !kind.1 && ext.isEmpty,
+               let type = try? url.resourceValues(forKeys:[.contentTypeKey]).contentType {
+                media = (type.conforms(to:.image), type.conforms(to:.movie))
+            }
+            return Item(url:url, folder:folder, photo:media.0, video:media.1,
+                        date:v?.contentModificationDate ?? .distantPast, size:v?.fileSize ?? 0,
+                        name:url.lastPathComponent)
         }
     }
 }

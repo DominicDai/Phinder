@@ -1,50 +1,148 @@
 import SwiftUI
 import AVFoundation
 
+private struct Listing {
+    var rows = [Item]()
+    var media = [Item]()
+    var positions = [URL: Int]()
+
+    init() {}
+    init(_ sorted: [Item], filter: Int = 0, query: String = "") throws {
+        for item in sorted {
+            try Task.checkCancellation()
+            if filter == 1 && !item.photo || filter == 2 && !item.video { continue }
+            if !query.isEmpty && !item.name.localizedCaseInsensitiveContains(query) { continue }
+            rows.append(item)
+            if item.photo || item.video {
+                positions[item.url] = media.count
+                media.append(item)
+            }
+        }
+    }
+}
+
 @MainActor @Observable final class Pane: Identifiable {
     var dir: URL
     var back = [URL](); var forward = [URL]()
-    var items = [Item]() { didSet { rebuild() } }
+    @ObservationIgnored private var sorted = [Item]()
+    @ObservationIgnored private var sortedBy = 0
+    @ObservationIgnored private var scan: Task<[Item], Error>?
+    @ObservationIgnored private var update: Task<Void, Never>?
+    private var listing = Listing()
     var selected = Set<URL>()
     var anchor: URL?
-    var filter = 0 { didSet { rebuild() } }
-    var sort = 0 { didSet { rebuild() } }
+    var filter = 0 { didSet { if oldValue != filter { resetFilter() } } }
+    var sort = 0 { didSet { if oldValue != sort { rebuild() } } }
     var grid = true; var loading = false
     var width = 116.0
-    var query = "" { didSet { rebuild() } }
+    var query = "" { didSet { if oldValue != query { resetFilter() } } }
     var error = ""
-    var generation = UUID()
     init(_ url:URL) { dir = url }
-    private(set) var visible = [Item]()
+    var visible: [Item] { listing.rows }
+    var media: [Item] { listing.media }
+    var currentIndex: Int? {
+        if selected.count == 1, let url = selected.first { return listing.positions[url] }
+        return selected.compactMap { listing.positions[$0] }.min()
+    }
+
+    private func resetFilter() {
+        anchor = nil
+        selected = []
+        listing = Listing()
+        rebuild()
+    }
+
     private func rebuild() {
-        let subset = items.filter { item in
-            (query.isEmpty || item.name.localizedCaseInsensitiveContains(query)) &&
-            (filter == 0 || (filter == 1 ? item.photo : item.video))
-        }
-        visible = subset.sorted { a,b in
-            if a.folder != b.folder { return a.folder }
-            if sort == 1 && a.date != b.date { return a.date > b.date }
-            if sort == 2 && a.size != b.size { return a.size > b.size }
-            return a.name.localizedStandardCompare(b.name) == .orderedAscending
+        update?.cancel()
+        guard scan == nil else { return }
+        let order = sort, mode = filter, text = query
+        let source = sorted, needsSort = sortedBy != order
+        loading = true
+        update = Task { [weak self] in
+            let worker = Task.detached(priority: .userInitiated) {
+                var rows = source
+                if needsSort {
+                    try rows.sort { a, b in
+                        try Task.checkCancellation()
+                        if a.folder != b.folder { return a.folder }
+                        if order == 1 && a.date != b.date { return a.date > b.date }
+                        if order == 2 && a.size != b.size { return a.size > b.size }
+                        return a.name.localizedStandardCompare(b.name) == .orderedAscending
+                    }
+                }
+                return (rows, try Listing(rows, filter:mode, query:text))
+            }
+            let result = await withTaskCancellationHandler {
+                await worker.result
+            } onCancel: { worker.cancel() }
+            guard let self, !Task.isCancelled else { return }
+            if case let .success((rows, next)) = result {
+                self.sorted = rows
+                self.sortedBy = order
+                self.listing = next
+                if !self.selected.isEmpty { self.selected.formIntersection(next.rows.lazy.map(\.url)) }
+            }
+            self.loading = false
         }
     }
+
     func open(_ url:URL, history:Bool = true) {
         if history && dir != url { back.append(dir); forward.removeAll() }
-        dir = url; anchor = nil; items = []; selected = []; query = ""; filter = 0
+        dir = url
+        sorted = []
+        listing = Listing()
+        selected = []
+        anchor = nil
         refresh()
+        query = ""
+        filter = 0
     }
+
+    @ObservationIgnored private var requestedDirectory: URL?
+    func loadIfNeeded() {
+        if requestedDirectory != dir { refresh() }
+    }
+
+    func releaseListing() {
+        scan?.cancel()
+        update?.cancel()
+        scan = nil
+        update = nil
+        requestedDirectory = nil
+        sorted = []
+        listing = Listing()
+        selected = []
+        anchor = nil
+        loading = false
+    }
+
     func refresh() {
-        let url = dir, key = UUID()
-        generation = key; loading = true
-        Task {
-            let result = await Task.detached { Result { try Item.scan(url) } }.value
-            guard generation == key else { return }
-            loading = false
-            do {
-                items = try result.get()
-                selected.formIntersection(items.map(\.url))
-                error = ""
-            } catch { self.error = error.localizedDescription; items = []; selected = [] }
+        requestedDirectory = dir
+        scan?.cancel()
+        update?.cancel()
+        loading = true
+        let worker = Task.detached(priority: .userInitiated) { [dir] in
+            try Task.checkCancellation()
+            return try Item.scan(dir)
+        }
+        scan = worker
+        Task { [weak self] in
+            let result = await worker.result
+            guard let self, !worker.isCancelled else { return }
+            self.scan = nil
+            switch result {
+            case .success(let items):
+                self.sorted = items
+                self.sortedBy = -1
+                self.error = ""
+                self.rebuild()
+            case .failure(let error):
+                self.error = error.localizedDescription
+                self.sorted = []
+                self.listing = Listing()
+                self.selected = []
+                self.loading = false
+            }
         }
     }
 }
@@ -61,13 +159,17 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
     var reviewing = false; var archive = false; var busy = false
     var quick:URL?
     var cut = [URL]()
-    var pick:[Item] { pane.visible.filter { pane.selected.contains($0.url) } }
-    var media:[Item] { pane.visible.filter { $0.photo || $0.video } }
-    var current:Item? { media.first { pane.selected.contains($0.url) } }
+    var pick: [Item] {
+        let chosen = pane.selected
+        if chosen.isEmpty { return [] }
+        if chosen.count == 1, let item = current { return [item] }
+        return pane.visible.filter { chosen.contains($0.url) }
+    }
+    var media: [Item] { pane.media }
+    var current: Item? { pane.currentIndex.map { media[$0] } }
     func step(_ delta:Int) {
-        let list = media
-        guard let i = list.firstIndex(where:{ pane.selected.contains($0.url) }), list.indices.contains(i+delta) else { return }
-        pane.selected = [list[i+delta].url]
+        guard let i = pane.currentIndex, media.indices.contains(i+delta) else { return }
+        pane.selected = [media[i+delta].url]
     }
     func choose() -> URL? {
         let panel = NSOpenPanel()
@@ -94,11 +196,12 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
     func perform(_ action:Action,_ input:[URL]? = nil) {
         guard !busy else { return }
         let p = pane, list = p.visible
-        var urls = input ?? list.filter { p.selected.contains($0.url) }.map(\.url)
+        var urls = input ?? pick.map(\.url)
         if case .mkdir = action { urls = [p.dir] }
         let candidates = reviewing ? media : list
-        let index = candidates.firstIndex { urls.contains($0.url) }
-        let remaining = candidates.filter { !urls.contains($0.url) }
+        let affected = Set(urls)
+        let index = candidates.firstIndex { affected.contains($0.url) }
+        let remaining = candidates.filter { !affected.contains($0.url) }
         busy = true
         Task {
             let result = await Task.detached { [urls] in

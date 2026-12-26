@@ -11,11 +11,11 @@ import SwiftUI
         let w = Workspace()
         w.count = 6
         let p = w.pane
-        p.dir = root
-        p.items = try Item.scan(root)
+        p.open(root)
         p.filter = 1
         p.grid = false
         p.width = 146
+        while p.loading { try await Task.sleep(for:.milliseconds(1)) }
         let files = p.visible.map(\.url)
         precondition(files.count == 5 && p.breadcrumbs.first?.path == "/" && p.breadcrumbs.last == root)
         p.select(files[3], modifiers: [])
@@ -42,6 +42,33 @@ import SwiftUI
         precondition(moved.count == 4 && w.message.isEmpty)
         w.undo()
         precondition(files.allSatisfy{Files.fm.fileExists(atPath:$0.path)} && w.message.isEmpty)
+        p.open(target)
+        p.open(root)
+        p.query = "4"
+        p.query = "3"
+        p.filter = 1
+        p.sort = 2
+        while p.loading { try await Task.sleep(for:.milliseconds(1)) }
+        precondition(p.visible.map(\.name) == ["3.jpg"] && p.media.count == 1)
+        p.query = ""
+        p.sort = 0
+        while p.loading { try await Task.sleep(for:.milliseconds(1)) }
+        p.selected = [files[0]]
+        w.review()
+        w.step(-1)
+        precondition(w.current?.url == files[0])
+        w.step(1)
+        precondition(w.current?.url == files[1] && w.pane.currentIndex == 1)
+        p.refresh()
+        p.releaseListing()
+        precondition(!p.loading && p.visible.isEmpty && p.dir == root && p.filter == 1)
+        p.loadIfNeeded()
+        while p.loading { try await Task.sleep(for:.milliseconds(1)) }
+        precondition(p.media.count == 5)
+        p.open(target)
+        while p.loading { try await Task.sleep(for:.milliseconds(1)) }
+        precondition(w.media.isEmpty && w.current == nil)
+        print("PASS latest navigation, search, sort and indexed review")
         print("PASS selection, batch move/undo, paths, swap, close, layout round-trip")
     }
 }

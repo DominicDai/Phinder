@@ -83,6 +83,7 @@ extension Pane {
     }
 
     func batch(for url: URL) -> [URL] {
-        selected.contains(url) ? visible.map(\.url).filter(selected.contains) : [url]
+        guard selected.count > 1, selected.contains(url) else { return [url] }
+        return visible.compactMap { selected.contains($0.url) ? $0.url : nil }
     }
 }

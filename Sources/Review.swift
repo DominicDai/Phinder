@@ -11,6 +11,9 @@ struct Review:View {
                     Button("返回浏览",systemImage:"chevron.left"){w.reviewing=false}.keyboardShortcut(.cancelAction)
                     Spacer()
                     Text(w.current?.name ?? "没有可预览的项目")
+                    if let index = w.pane.currentIndex {
+                        Text("\(index + 1) / \(w.media.count)").monospacedDigit().foregroundStyle(.secondary)
+                    }
                     Spacer()
                     Button("归档",systemImage:"sidebar.right"){w.archive.toggle()}
                 }.padding()
@@ -30,7 +33,7 @@ struct Review:View {
                     ScrollView(.horizontal) {
                         LazyHStack {
                             ForEach(w.media){ item in
-                                Thumbnail(url:item.url).frame(width:80,height:60).padding(3)
+                                Thumbnail(item:item).frame(width:80,height:60).padding(3)
                                     .overlay(Rectangle().stroke(w.current == item ? Color.accentColor : .clear,lineWidth:2))
                                     .onTapGesture{w.pane.selected=[item.url]}.draggable(item.url).id(item.url)
                             }
