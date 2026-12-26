@@ -49,6 +49,10 @@ struct Problem: LocalizedError {
 
 enum Files {
     static let fm = FileManager.default
+
+    static func sidebarDirectory(_ key: String, home: URL = fm.homeDirectoryForCurrentUser) -> URL {
+        key.isEmpty ? home : home.appendingPathComponent(key, isDirectory: true)
+    }
     static func target(_ dir:URL, _ name:String) throws -> URL {
         guard !name.isEmpty, ![".",".."].contains(name), !name.contains("/"), !name.contains("\0") else { throw Problem(L("Invalid filename.")) }
         let url = dir.appendingPathComponent(name)
@@ -99,5 +103,12 @@ struct Change {
             if info[.type] as? FileAttributeType == .typeDirectory, !(try Files.fm.contentsOfDirectory(atPath:current.path)).isEmpty { throw Problem(L("Folder is not empty and was preserved.")) }
             _ = try Files.trash(current)
         }
+    }
+}
+
+extension URL {
+    // Preserve the exact URL of normal folders, including symlinks and directory flags.
+    var navigationDirectory: URL {
+        absoluteString.hasSuffix("//") ? standardizedFileURL : self
     }
 }

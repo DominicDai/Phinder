@@ -91,7 +91,8 @@ private struct Listing {
         }
     }
 
-    func open(_ url:URL, history:Bool = true) {
+    func open(_ destination:URL, history:Bool = true) {
+        let url = destination.navigationDirectory
         if history && dir != url { back.append(dir); forward.removeAll() }
         dir = url
         sorted = []

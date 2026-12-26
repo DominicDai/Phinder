@@ -1,6 +1,6 @@
 # Phinder 产品与版本迭代手册
 
-当前版本 0.3.5（构建 12） · 2026-12-27 · 本地试用
+当前版本 0.3.6（构建 13） · 2026-12-27 · 本地试用
 
 换机或新开开发会话时，先看本页和 [README](../README.md)，再运行 `git status -sb`、`git log -5 --oneline`、`git remote -v`。本页随源码维护，版本以 [Info.plist](../Info.plist) 为准。标为“已实现”表示已有代码，测试范围见各版记录。
 
@@ -15,6 +15,12 @@ Phinder 是面向日常文件管理和摄影整理的原生 macOS 应用。用�
 - 现阶段优先保护原件。HDR 仅另存。禁止将设备兼容性、画质、压缩率或硬件加速写成未经实测的保证。
 
 ## 版本记录
+
+### 0.3.6 · 2026-12-27 · Home 导航修复
+
+- 直接使用主目录 URL，避免追加空路径生成双斜杠。打开目录及恢复旧布局时规范化路径。面包屑上溯时只接受更短的父路径，防止不断追加 `../` 卡住窗口。
+- 保留收藏与面板配置，无需手动清空偏好。回退到 0.3.5 会重新引入该问题。
+- arm64 原生和 x86_64 经 Rosetta 回归通过，包括旧布局恢复、面包屑终止及临时目录连续五次返回 Home。打包签名通过，下一步实测多窗口侧栏点击。
 
 ### 0.3.5 · 2026-12-27 · 双语与雪山图标
 
@@ -171,7 +177,7 @@ Phinder 是面向日常文件管理和摄影整理的原生 macOS 应用。用�
 
 ## Intel 验收步骤
 
-1. 在支持 macOS 15 或更高版本的 Intel Mac 上解压 `Phinder-0.3.5-Universal.zip`。记录系统版本、CPU 和机器型号，使用 `bash Scripts/verify-app.sh /path/to/Phinder.app` 验证应用。
+1. 在支持 macOS 15 或更高版本的 Intel Mac 上解压 `Phinder-0.3.6-Universal.zip`。记录系统版本、CPU 和机器型号，使用 `bash Scripts/verify-app.sh /path/to/Phinder.app` 验证应用。
 2. 在源码目录运行 `bash Scripts/test.sh`。确认日志为 `Testing x86_64 on x86_64`，记录失败步骤和完整错误。Apple Silicon 上执行 `bash Scripts/test.sh arm64 x86_64` 需已安装 Rosetta。
 3. 在临时目录用副本检查启动、六面板、拖动与撤销、快速查看、选片和视频工作台。记录 HEVC 压缩时间与结果，无法编码时确认原件未被改写。将实测情况补入本页，再勾选实机验收。
 

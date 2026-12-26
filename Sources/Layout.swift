@@ -31,7 +31,7 @@ extension Workspace {
         count = min(6, max(1, saved.count))
         active = min(count - 1, max(0, saved.active))
         for (pane, state) in zip(panes, saved.panes) where state.dir.isFileURL {
-            pane.dir = state.dir
+            pane.dir = state.dir.navigationDirectory
             pane.grid = state.grid
             pane.width = min(188, max(72, state.width))
             pane.sort = (0...2).contains(state.sort) ? state.sort : 0
@@ -82,10 +82,11 @@ extension Pane {
     }
 
     var breadcrumbs: [URL] {
-        var result = [dir]
+        var result = [dir.navigationDirectory]
         while let url = result.last, url.path != "/" {
             let parent = url.deletingLastPathComponent()
-            if parent == url { break }
+            // Some malformed file URLs grow by "../" instead of reaching root.
+            guard parent.path.utf8.count < url.path.utf8.count else { break }
             result.append(parent)
         }
         return result.reversed()

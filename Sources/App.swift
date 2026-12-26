@@ -68,7 +68,7 @@ struct Desktop:View {
                     List {
                         Section(L("Personal")) {
                             ForEach(["","Desktop","Downloads","Documents","Pictures","Movies"],id:\.self) { key in
-                                let dir = Files.fm.homeDirectoryForCurrentUser.appendingPathComponent(key)
+                                let dir = Files.sidebarDirectory(key)
                                 place(dir,["":"house","Desktop":"desktopcomputer","Downloads":"arrow.down.circle","Documents":"doc","Pictures":"photo","Movies":"film"][key]!, title: L(key.isEmpty ? "Home" : key))
                             }
                         }

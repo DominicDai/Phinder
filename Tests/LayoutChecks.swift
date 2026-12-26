@@ -8,6 +8,26 @@ import SwiftUI
         defer { try? Files.fm.removeItem(at: root) }
         for n in 1...5 { try Data([UInt8(n)]).write(to:root.appendingPathComponent("\(n).jpg")) }
 
+        let home = Files.fm.homeDirectoryForCurrentUser
+        precondition(Files.sidebarDirectory("") == home)
+        precondition(Files.sidebarDirectory("Documents").lastPathComponent == "Documents")
+        let malformed = URL(string: home.absoluteString + "/")!
+        let legacy = Workspace()
+        legacy.pane.dir = malformed
+        let expected = home.standardizedFileURL
+        precondition(legacy.pane.breadcrumbs.first?.path == "/" && legacy.pane.breadcrumbs.last == expected)
+        let restored = Workspace()
+        restored.restore(legacy.layout)
+        precondition(restored.pane.dir == expected)
+        let mock = URL(fileURLWithPath: root.path, isDirectory: true)
+        for _ in 0..<5 {
+            restored.pane.open(target)
+            restored.pane.open(Files.sidebarDirectory("", home: mock))
+        }
+        while restored.pane.loading { try await Task.sleep(for:.milliseconds(1)) }
+        precondition(restored.pane.visible.count == 6 && restored.pane.breadcrumbs.last == mock)
+        print("PASS Home navigation, malformed saved path and bounded breadcrumbs")
+
         let w = Workspace()
         w.count = 6
         let p = w.pane
