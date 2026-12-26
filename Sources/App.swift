@@ -16,6 +16,8 @@ import AVKit
 struct Desktop:View {
     @State private var w = Workspace()
     @State private var exportURLs = [URL]()
+    @SceneStorage("layout.v2") private var savedLayout: Data?
+    @State private var restored = false
     @SceneStorage("paths") private var paths = ""
     @SceneStorage("panels") private var panels = 1
     @AppStorage("favorites") private var favorites = ""
@@ -52,8 +54,8 @@ struct Desktop:View {
                         ForEach(0..<((w.count+1)/2),id:\.self) { col in
                             VSplitView {
                                 let first = w.count % 2 == 1 ? max(0,col*2-1) : col*2
-                                panel(first)
-                                if w.count % 2 == 0 || col > 0 { panel(first+1) }
+                                panel(first).id(ObjectIdentifier(w.panes[first]))
+                                if w.count % 2 == 0 || col > 0 { panel(first+1).id(ObjectIdentifier(w.panes[first+1])) }
                             }
                         }
                     }
@@ -110,10 +112,19 @@ struct Desktop:View {
         }
         .alert("操作提示",isPresented:Binding(get:{!w.message.isEmpty},set:{if !$0 {w.message=""}})) { Button("好"){} } message:{Text(w.message)}
         .onAppear {
-            w.count = panels
+            guard !restored else { return }
+            restored = true
+            defer { w.panes.prefix(w.count).forEach { $0.refresh() } }
+            if let savedLayout, let layout = try? JSONDecoder().decode(Layout.self, from: savedLayout) {
+                w.restore(layout)
+                return
+            }
+            w.count = min(6, max(1, panels))
             for (p,path) in zip(w.panes,paths.components(separatedBy:"\n")) where !path.isEmpty { p.dir = URL(fileURLWithPath:path) }
         }
-        .onChange(of:w.panes.map(\.dir)) { paths = w.panes.map{ $0.dir.path }.joined(separator:"\n") }
+        .onChange(of: w.layout) { _, layout in
+            if restored { savedLayout = try? JSONEncoder().encode(layout) }
+        }
         .onReceive(NotificationCenter.default.publisher(for:.changedFiles)){_ in w.panes.prefix(w.count).forEach{$0.refresh()} }
     }
     func place(_ url:URL,_ icon:String)->some View {
@@ -129,31 +140,52 @@ struct Browser:View {
     @Bindable var p:Pane
     let w:Workspace, index:Int, rename:()->Void
     @State private var over = false
+    @State private var info: Item?
     var body:some View {
         let entries = p.visible
         VStack(spacing:0) {
             HStack(spacing:8) {
-                Button("",systemImage:"chevron.left"){if let u=p.back.popLast(){p.forward.append(p.dir);p.open(u,history:false)}}.disabled(p.back.isEmpty)
-                Button("",systemImage:"chevron.right"){if let u=p.forward.popLast(){p.back.append(p.dir);p.open(u,history:false)}}.disabled(p.forward.isEmpty)
-                Button("",systemImage:"arrow.up"){p.open(p.dir.deletingLastPathComponent())}
+                Button("",systemImage:"chevron.left"){if let u=p.back.popLast(){p.forward.append(p.dir);p.open(u,history:false)}}.disabled(p.back.isEmpty).help("后退")
+                Button("",systemImage:"chevron.right"){if let u=p.forward.popLast(){p.back.append(p.dir);p.open(u,history:false)}}.disabled(p.forward.isEmpty).help("前进")
+                Button("",systemImage:"arrow.up"){p.open(p.dir.deletingLastPathComponent())}.help("前往上级文件夹")
+                Image(systemName: "folder.fill").foregroundStyle(w.active == index ? Color.accentColor : .secondary)
                 Text(Files.fm.displayName(atPath:p.dir.path)).fontWeight(.semibold).lineLimit(1).help(p.dir.path)
                 Spacer()
-                Button("",systemImage:p.grid ? "list.bullet":"square.grid.2x2"){p.grid.toggle()}
+                Button("",systemImage:p.grid ? "list.bullet":"square.grid.2x2"){p.grid.toggle()}.help(p.grid ? "切换到列表" : "切换到图标")
                 Menu {
                     Picker("排序",selection:$p.sort){Text("名称").tag(0); Text("修改日期").tag(1);Text("大小").tag(2)}
+                    Button("复制文件夹路径") { PathBar.copy(p.dir.path) }
+                    Button("在访达中打开") { NSWorkspace.shared.open(p.dir) }
                     Button("刷新"){p.refresh()}
+                    if w.count > 1 {
+                        Menu("交换面板") {
+                            ForEach(0..<w.count, id: \.self) { other in
+                                if other != index {
+                                    Button("\(other+1) · \(w.panes[other].dir.lastPathComponent)") {
+                                        w.swap(index, with: other)
+                                    }
+                                }
+                            }
+                        }
+                        Button("关闭此面板") { w.closePane(index) }
+                    }
                     Button("粘贴"){w.active=index;w.paste()}
-                } label:{Image(systemName:"ellipsis.circle")}.menuStyle(.borderlessButton).fixedSize()
+                } label:{Image(systemName:"ellipsis.circle")}.menuStyle(.borderlessButton).fixedSize().help("排序、路径与面板管理")
             }.buttonStyle(.borderless).padding(10)
+            PathBar(p: p).padding(.horizontal, 10).padding(.bottom, 7)
             HStack {
                 Picker("",selection:$p.filter){Text("全部").tag(0);Text("照片").tag(1);Text("视频").tag(2)}.pickerStyle(.segmented).fixedSize()
                 TextField("搜索",text:$p.query).textFieldStyle(.roundedBorder)
             }.padding(.horizontal,8).padding(.bottom,8)
             Divider()
-            ScrollView {
-                LazyVGrid(columns:p.grid ? [GridItem(.adaptive(minimum:p.width))] : [GridItem(.flexible())],spacing:5) {
-                    ForEach(entries){ item in cell(item) }
-                }.padding(8)
+            GeometryReader { viewport in
+                ScrollView {
+                    LazyVGrid(columns:p.grid ? [GridItem(.adaptive(minimum:p.width))] : [GridItem(.flexible())],spacing:5) {
+                        ForEach(entries){ item in cell(item) }
+                    }.padding(8)
+                    .frame(maxWidth:.infinity,minHeight:viewport.size.height,alignment:.top)
+                    .modifier(Marquee(pane:p) { w.active=index })
+                }
             }.overlay {
                 if p.loading { ProgressView() }
                 else if !p.error.isEmpty { Text(p.error).padding() }
@@ -163,16 +195,25 @@ struct Browser:View {
             HStack {
                 Text("\(entries.count) 项").font(.caption).foregroundStyle(.secondary)
                 Spacer()
+                if !p.selected.isEmpty {
+                    Text("选中 \(p.selected.count)").font(.caption).foregroundStyle(Color.accentColor)
+                }
                 if p.grid {Slider(value:$p.width,in:72...188).frame(width:90).controlSize(.small)}
             }.padding(8)
         }.frame(minWidth:218,maxWidth:.infinity,minHeight:185,maxHeight:.infinity)
         .background(Color(nsColor:.textBackgroundColor))
         .overlay(Rectangle().stroke(Color.accentColor,lineWidth:over ? 5 : (w.active==index ? 2 : 0)).allowsHitTesting(false))
         .simultaneousGesture(TapGesture().onEnded{w.active=index})
-        .dropDestination(for:URL.self){urls,_ in guard urls.allSatisfy(\.isFileURL) else{return false}; w.perform(.move(p.dir),urls);return true} isTargeted:{over=$0}
-        .onAppear{p.refresh()}
-        .onChange(of:p.filter){p.selected=[]}
-        .onChange(of:p.query){p.selected=[]}
+        .dropDestination(for:FileDrag.self) { payload, _ in
+            let urls = payload.flatMap(\.urls)
+            guard !w.busy, !urls.isEmpty, urls.allSatisfy(\.isFileURL) else { return false }
+            w.perform(.move(p.dir),urls)
+            return true
+        } isTargeted:{over=$0}
+        .onAppear{if !p.loading {p.refresh()}}
+        .sheet(item:$info) { FileDetails(item:$0) }
+        .onChange(of:p.filter){p.selected=[];p.anchor=nil}
+        .onChange(of:p.query){p.selected=[];p.anchor=nil}
     }
     func cell(_ item:Item)->some View {
         let layout = p.grid ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
@@ -186,14 +227,37 @@ struct Browser:View {
         .onTapGesture(count:2){ w.active=index; if item.folder{p.open(item.url)}else{ NSWorkspace.shared.open(item.url) } }
         .simultaneousGesture(TapGesture().onEnded {
             w.active=index
-            if NSEvent.modifierFlags.contains(.command){p.selected.formSymmetricDifference([item.url])}else{p.selected=[item.url]}
+            p.select(item.url, modifiers:NSEvent.modifierFlags)
         })
-        .draggable(item.url)
+        .background {
+            GeometryReader { geometry in
+                Color.clear.preference(key:CellBounds.self, value:[item.url:geometry.frame(in:.named(ObjectIdentifier(p)))])
+            }
+        }
+        .draggable(FileDrag(urls:p.batch(for:item.url))) {
+            Label(p.selected.count > 1 && p.selected.contains(item.url) ? "移动 \(p.selected.count) 项" : item.name, systemImage:"doc.on.doc")
+                .padding(10).background(.regularMaterial,in:RoundedRectangle(cornerRadius:8))
+        }
         .contextMenu {
             Button("快速查看"){w.quick=item.url}
+            Button("显示简介") { info = item }
+            Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting(p.batch(for:item.url)) }
+            Button("复制路径") { PathBar.copy(p.batch(for:item.url).map(\.path).joined(separator:"\n")) }
+            if !item.folder {
+                Menu("打开方式") {
+                    ForEach(NSWorkspace.shared.urlsForApplications(toOpen:item.url), id: \.self) { app in
+                        Button(Files.fm.displayName(atPath:app.path)) {
+                            NSWorkspace.shared.open([item.url], withApplicationAt:app, configuration:.init()) { _, error in
+                                if let error { Task { @MainActor in w.message = error.localizedDescription } }
+                            }
+                        }
+                    }
+                }
+            }
+            Divider()
             Button("重命名"){w.active=index;p.selected=[item.url];rename()}
-            Button("复制"){w.active=index;p.selected=[item.url];w.copy(false)}
-            Button("移入废纸篓"){w.active=index;w.perform(.trash,[item.url])}
+            Button("复制"){w.active=index;p.selected=Set(p.batch(for:item.url));w.copy(false)}
+            Button("移入废纸篓（\(p.batch(for:item.url).count) 项）"){w.active=index;w.perform(.trash,p.batch(for:item.url))}
         }
     }
 }

@@ -1,0 +1,88 @@
+import SwiftUI
+
+struct PaneSettings: Codable, Equatable {
+    let dir: URL
+    let grid: Bool
+    let width: Double
+    let sort: Int
+    let filter: Int
+
+    @MainActor init(_ pane: Pane) {
+        dir = pane.dir
+        grid = pane.grid
+        width = pane.width
+        sort = pane.sort
+        filter = pane.filter
+    }
+}
+
+struct Layout: Codable, Equatable {
+    let count: Int
+    let active: Int
+    let panes: [PaneSettings]
+}
+
+extension Workspace {
+    var layout: Layout {
+        Layout(count: count, active: active, panes: panes.map { PaneSettings($0) })
+    }
+
+    func restore(_ saved: Layout) {
+        count = min(6, max(1, saved.count))
+        active = min(count - 1, max(0, saved.active))
+        for (pane, state) in zip(panes, saved.panes) where state.dir.isFileURL {
+            pane.dir = state.dir
+            pane.grid = state.grid
+            pane.width = min(188, max(72, state.width))
+            pane.sort = (0...2).contains(state.sort) ? state.sort : 0
+            pane.filter = (0...2).contains(state.filter) ? state.filter : 0
+        }
+    }
+
+    func closePane(_ index: Int) {
+        guard count > 1, (0..<count).contains(index) else { return }
+        // Keep the closed folder available when expanding the layout again.
+        let hidden = panes.remove(at: index)
+        count -= 1
+        panes.insert(hidden, at: count)
+        if active > index { active -= 1 }
+        active = min(active, count - 1)
+    }
+
+    func swap(_ index: Int, with other: Int) {
+        guard (0..<count).contains(index), (0..<count).contains(other) else { return }
+        let focused = pane
+        panes.swapAt(index, other)
+        active = panes.firstIndex { $0 === focused } ?? 0
+    }
+}
+
+extension Pane {
+    func select(_ url: URL, modifiers: NSEvent.ModifierFlags) {
+        let additive = modifiers.contains(.command)
+        if modifiers.contains(.shift), let anchor,
+           let start = visible.firstIndex(where: { $0.url == anchor }),
+           let end = visible.firstIndex(where: { $0.url == url }) {
+            let range = Set(visible[min(start,end)...max(start,end)].map(\.url))
+            selected = additive ? selected.union(range) : range
+        } else {
+            anchor = url
+            if additive { selected.formSymmetricDifference([url]) }
+            else { selected = [url] }
+        }
+    }
+
+    var breadcrumbs: [URL] {
+        var result = [dir]
+        while let url = result.last, url.path != "/" {
+            let parent = url.deletingLastPathComponent()
+            if parent == url { break }
+            result.append(parent)
+        }
+        return result.reversed()
+    }
+
+    func batch(for url: URL) -> [URL] {
+        selected.contains(url) ? visible.map(\.url).filter(selected.contains) : [url]
+    }
+}

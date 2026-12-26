@@ -6,6 +6,7 @@ import AVFoundation
     var back = [URL](); var forward = [URL]()
     var items = [Item]() { didSet { rebuild() } }
     var selected = Set<URL>()
+    var anchor: URL?
     var filter = 0 { didSet { rebuild() } }
     var sort = 0 { didSet { rebuild() } }
     var grid = true; var loading = false
@@ -29,7 +30,7 @@ import AVFoundation
     }
     func open(_ url:URL, history:Bool = true) {
         if history && dir != url { back.append(dir); forward.removeAll() }
-        dir = url; items = []; selected = []; query = ""; filter = 0
+        dir = url; anchor = nil; items = []; selected = []; query = ""; filter = 0
         refresh()
     }
     func refresh() {
@@ -52,7 +53,7 @@ extension Notification.Name { static let changedFiles = Notification.Name("phind
 enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
 
 @MainActor @Observable final class Workspace {
-    let panes = (0..<6).map { _ in Pane(FileManager.default.homeDirectoryForCurrentUser) }
+    var panes = (0..<6).map { _ in Pane(FileManager.default.homeDirectoryForCurrentUser) }
     var count = 1; var active = 0
     var pane:Pane { panes[active] }
     var changes = [[Change]]()
