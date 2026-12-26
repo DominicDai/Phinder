@@ -143,7 +143,7 @@
 "Show file counts in filters" = "Show file counts in filters";
 "Preview videos on hover" = "Preview videos on hover";
 "Default compression quality" = "Default compression quality";
-"Applies when you next open Video Workshop. You can still change quality for each job." = "Applies when you next open Video Workshop. You can still change quality for each job.";
+"Applies when you next open Video Workshop. You can still change quality for each job." = "Applies to new jobs. You can change quality in Video Workshop.";
 "Restore Defaults" = "Restore Defaults";
 "Back to Browser" = "Back to Browser";
 "Nothing to Preview" = "Nothing to Preview";

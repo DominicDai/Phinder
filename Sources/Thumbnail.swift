@@ -9,7 +9,10 @@ import QuickLookThumbnailing
         init(_ item: Item, _ image: NSImage) { self.item = item; self.image = image }
     }
     private let cache = NSCache<NSURL, Entry>()
-    private var requests = [Item: Task<NSImage?, Never>]()
+    private typealias Waiter = CheckedContinuation<NSImage?, Never>
+    private var waiters = [Item: [UUID: Waiter]]()
+    private var pending = [Item]()
+    private var running = Set<Item>()
     private let generate: (URL) async -> NSImage?
 
     init(generate: @escaping (URL) async -> NSImage? = { url in
@@ -25,15 +28,43 @@ import QuickLookThumbnailing
     func load(_ item: Item) async -> NSImage? {
         let key = item.url as NSURL
         if let saved = cache.object(forKey: key), saved.item == item { return saved.image }
-        if let existing = requests[item] { return await existing.value }
         guard !Task.isCancelled else { return nil }
-        let task = Task { await generate(item.url) }
-        requests[item] = task
-        defer { requests[item] = nil }
-        guard let image = await task.value else { return nil }
-        let cost = image.representations.reduce(0) { $0 + $1.pixelsWide * $1.pixelsHigh * 4 }
-        cache.setObject(Entry(item, image), forKey: key, cost: cost)
-        return image
+        let id = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if waiters[item] == nil && !running.contains(item) { pending.append(item) }
+                waiters[item, default: [:]][id] = continuation
+                schedule()
+            }
+        } onCancel: {
+            Task { @MainActor in self.cancel(item, id) }
+        }
+    }
+
+    private func cancel(_ item: Item, _ id: UUID) {
+        guard let waiter = waiters[item]?.removeValue(forKey: id) else { return }
+        waiter.resume(returning: nil)
+        if waiters[item]?.isEmpty == true {
+            waiters[item] = nil
+            if !running.contains(item) { pending.removeAll { $0 == item } }
+        }
+    }
+
+    private func schedule() {
+        while running.count < 4, !pending.isEmpty {
+            let item = pending.removeFirst()
+            running.insert(item)
+            Task {
+                let image = await generate(item.url)
+                running.remove(item)
+                if let image {
+                    let cost = image.representations.reduce(0) { $0 + $1.pixelsWide * $1.pixelsHigh * 4 }
+                    cache.setObject(Entry(item, image), forKey: item.url as NSURL, cost: cost)
+                }
+                waiters.removeValue(forKey: item)?.values.forEach { $0.resume(returning: image) }
+                schedule()
+            }
+        }
     }
 }
 

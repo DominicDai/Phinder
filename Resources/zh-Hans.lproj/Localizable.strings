@@ -143,7 +143,7 @@
 "Show file counts in filters" = "在筛选项中显示文件数量";
 "Preview videos on hover" = "悬停在视频缩略图上时预览";
 "Default compression quality" = "默认压缩画质";
-"Applies when you next open Video Workshop. You can still change quality for each job." = "下次打开视频工作台时生效，仍可为单次任务调整画质。";
+"Applies when you next open Video Workshop. You can still change quality for each job." = "下次打开视频工作台时生效，可单独调整。";
 "Restore Defaults" = "恢复默认设置";
 "Back to Browser" = "返回浏览";
 "Nothing to Preview" = "没有可预览的项目";

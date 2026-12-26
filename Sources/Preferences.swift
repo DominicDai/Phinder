@@ -29,43 +29,41 @@ struct Preferences: View {
     @State private var error = ""
 
     var body: some View {
-        Form {
-            Section(L("General")) {
-                Picker(L("Language"), selection: $language) {
-                    Text(verbatim: "English").tag("en")
-                    Text(verbatim: "简体中文").tag("zh-Hans")
-                }
-                if language != Language.current {
-                    Button(L("Restart Now")) { prompt = true }
-                }
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L("Language")).font(.headline)
+            Picker(L("Language"), selection: $language) {
+                Text(verbatim: "English").tag("en")
+                Text(verbatim: "简体中文").tag("zh-Hans")
+            }.labelsHidden().pickerStyle(.segmented)
+            if language != Language.current {
+                Button(L("Restart Now")) { prompt = true }
             }
-            Section(L("Browsing")) {
-                Toggle(L("Show file counts in filters"), isOn: $counts)
-                Toggle(L("Preview videos on hover"), isOn: $hover)
+            Divider()
+            Text(L("Browsing")).font(.headline)
+            Toggle(L("Show file counts in filters"), isOn: $counts)
+            Toggle(L("Preview videos on hover"), isOn: $hover)
+            Divider()
+            Text(L("Default compression quality")).font(.headline)
+            Picker(L("Default compression quality"), selection: $quality) {
+                ForEach(CompressionQuality.allCases, id: \.self) { Text($0.title).tag($0) }
+            }.labelsHidden().frame(maxWidth: .infinity)
+            Text(L("Applies when you next open Video Workshop. You can still change quality for each job."))
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Divider()
+            Button(L("Restore Defaults")) {
+                language = "en"
+                counts = true
+                hover = true
+                quality = .balanced
             }
-            Section {
-                Picker(L("Default compression quality"), selection: $quality) {
-                    ForEach(CompressionQuality.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-            } header: {
-                Text(L("Videos"))
-            } footer: {
-                Text(L("Applies when you next open Video Workshop. You can still change quality for each job."))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            HStack {
-                Spacer()
-                Button(L("Restore Defaults")) {
-                    language = "en"
-                    counts = true
-                    hover = true
-                    quality = .balanced
-                }
-                .disabled(language == "en" && counts && hover && quality == .balanced)
-            }.listRowBackground(Color.clear)
+            .disabled(language == "en" && counts && hover && quality == .balanced)
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .formStyle(.grouped)
-        .frame(minWidth: 440, idealWidth: 460, maxWidth: 480, minHeight: 420, idealHeight: 460)
+        .toggleStyle(.checkbox)
+        .padding(18)
+        .frame(width: 260)
+        .fixedSize(horizontal: false, vertical: true)
         .onChange(of: language) {
             Language.select(language)
             prompt = language != Language.current
