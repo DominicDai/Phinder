@@ -1,12 +1,21 @@
 #!/bin/bash
-set -eu
+set -euo pipefail
 cd "$(dirname "$0")/.."
 bash Scripts/check-version.sh
 mkdir -p .build
 export CLANG_MODULE_CACHE_PATH="$PWD/.build/modules"
-swiftc Sources/Files.swift Tests/Checks.swift -o .build/check
-.build/check --trash
-swiftc Sources/Files.swift Sources/Encoder.swift Tests/Video.swift -o .build/video
-.build/video
-swiftc Sources/{Files,Workspace,Layout}.swift Tests/LayoutChecks.swift -o .build/layout
-.build/layout
+minimum=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' Info.plist)
+if [ "$#" -eq 0 ]; then set -- "$(uname -m)"; fi
+for cpu in "$@"; do
+    case "$cpu" in arm64|x86_64) ;; *) echo "Unsupported CPU: $cpu" >&2; exit 2;; esac
+    echo "Testing $cpu on $(uname -m)"
+    dir=".build/tests-$cpu"
+    mkdir -p "$dir"
+    flags=(-target "$cpu-apple-macosx$minimum" -swift-version 5)
+    swiftc "${flags[@]}" Sources/Files.swift Tests/Checks.swift -o "$dir/check"
+    "$dir/check" --trash
+    swiftc "${flags[@]}" Sources/Files.swift Sources/Encoder.swift Tests/Video.swift -o "$dir/video"
+    "$dir/video"
+    swiftc "${flags[@]}" Sources/{Files,Workspace,Layout}.swift Tests/LayoutChecks.swift -o "$dir/layout"
+    "$dir/layout"
+done

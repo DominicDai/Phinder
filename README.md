@@ -1,19 +1,22 @@
 # Phinder
 
-macOS 原生文件管理与照片、视频整理工具。当前版本 0.2.0 为本机试用版，建议先用素材副本试用。
+macOS 原生文件管理与照片、视频整理工具。当前版本 0.2.1 为本机试用版，建议先用素材副本试用。
 
 **[产品与版本迭代手册](docs/PRODUCT.md)** · 版本记录、开发入口、已知问题、换机与 GitHub 发布流程。
 
 ## 构建与运行
 
-本机验证环境为 Apple Silicon、macOS 26、Swift 6.2 和 Command Line Tools。无外部包依赖。构建脚本生成本地临时签名，不包含 Developer ID 或公证。
+默认构建 Universal 2 应用，包含 arm64 和 x86_64，部署目标为 macOS 15。Intel 实机兼容性待验收。本机验证环境为 Apple Silicon、macOS 26、Swift 6.2 和 Command Line Tools。无外部包依赖。构建脚本生成本地临时签名，不包含 Developer ID 或公证。
 
 ```sh
 bash Scripts/build.sh
 open .build/Phinder.app
 bash Scripts/test.sh
 bash Scripts/package.sh
+bash Scripts/verify-app.sh .build/Phinder.app
 ```
+
+测试默认只运行本机架构。在已安装 Rosetta 的 Apple Silicon 上，可以运行 `bash Scripts/test.sh arm64 x86_64` 测试两套二进制。Intel Mac 上直接运行 `bash Scripts/test.sh`。
 
 测试只使用临时文件，需允许废纸篓与系统视频编码器访问。文件测试覆盖命名、冲突保护、撤销与路径检查。视频测试生成 640×360 的一秒无声 SDR 片，验证三档压缩与合并时长和分辨率。
 
@@ -29,7 +32,7 @@ bash Scripts/package.sh
 
 ## 后续验收
 
-- 计划提供 Apple Silicon 与 Intel Mac 共用的 Universal 2 版本。当前脚本只构建本机架构，0.2.0 本机试用包仅含 arm64，尚不能在 Intel Mac 上运行。
+- 在 Intel Mac 上验收 Universal 2 安装包、媒体预览、HEVC 编码和文件操作。
 
 - 实机检查六面板状态恢复、键盘焦点、跨窗口刷新与大目录性能。当前使用 SceneStorage 保存路径、面板数、活动面板、筛选、排序、视图和缩略图大小，分隔条比例尚未保存。
 - 验证真实 4K、带音轨、竖屏与 HDR 素材，校准质量档位。当前编码器请求启用硬件加速，实际使用取决于系统。三档不保证固定压缩比。

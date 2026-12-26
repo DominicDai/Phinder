@@ -1,6 +1,6 @@
 # Phinder 产品与版本迭代手册
 
-当前版本 0.2.0（构建 2） · 2026-12-26 · 本地试用
+当前版本 0.2.1（构建 3） · 2026-12-26 · 本地试用
 
 换机或新开开发会话时，先看本页和 [README](../README.md)，再运行 `git status -sb`、`git log -5 --oneline`、`git remote -v`。本页随源码维护，版本以 [Info.plist](../Info.plist) 为准。标为“已实现”表示已有代码，测试范围见各版记录。
 
@@ -16,9 +16,13 @@ Phinder 是面向日常文件管理和摄影整理的原生 macOS 应用。用�
 
 ## 版本记录
 
-### 待发布 · Intel Mac 兼容计划
+### 0.2.1 · 2026-12-26 · Universal 2 本地试用
 
-长期目标是同一份应用原生支持 Apple Silicon（arm64）和 Intel Mac（x86_64）。本次只更新计划。0.2.0 的构建脚本按本机架构编译，已安装的应用经 lipo 检查仅含 arm64。暂沿用 macOS 15 最低目标，更早系统的支持范围另行评估。
+- 构建脚本从 Info.plist 读取最低系统目标，分别编译 arm64 与 x86_64，合并后签名。打包脚本解压 ZIP，复查两种架构、签名及主程序字节一致性。
+- 测试脚本支持指定目标架构。Apple Silicon 上的 Rosetta 测试仅验证翻译环境。Intel 真机与 macOS 15 的结果须单独记录。
+- 本机验证环境为 Apple Silicon、macOS 26.0、Swift 6.2.4。arm64 原生与 x86_64 经 Rosetta 均通过文件恢复、命名冲突、四文件移动与撤销、布局状态和媒体测试。三档及合并均核验 HEVC 类型、原件字节不变、640×360 分辨率与时长。仅使用无声 SDR 合成片。
+- 旧版单架构应用被检查脚本拒绝。新版及解压副本通过双架构与签名检查，两个架构的最低系统版本均为 15.0。未验证 Intel 物理硬件、实际使用的编码器类型、真实 4K 及 HDR。
+- 应用数据格式不变。上个版本可检出 `aa86ae2` 重新构建，原 0.2.0 本机安装包仅含 arm64。
 
 ### 0.2.0 · 2026-12-26 · 文件管理
 
@@ -54,7 +58,7 @@ Phinder 是面向日常文件管理和摄影整理的原生 macOS 应用。用�
 
 ### 0.2.x · 基础体验与安全回归
 
-- [ ] 为 arm64 和 x86_64 分别编译，用 lipo 合并为 Universal 2 后再签名。打包时通过 `lipo -verify_arch arm64 x86_64` 检查主程序，并验证签名。
+- [x] 为 arm64 和 x86_64 分别编译，用 lipo 合并为 Universal 2 后再签名。打包时通过 `lipo <主程序路径> -verify_arch arm64 x86_64` 检查主程序，并验证签名。
 - [ ] 在满足最低系统要求的 Intel Mac 和 Apple Silicon Mac 上运行同一安装包。记录机型与系统版本，验证启动、六面板、移动与撤销、缩略图、快速查看和选片播放。仅交叉编译不能代替实机验收。
 
 - [ ] 在两个窗口中打开临时源目录和目标目录。按 Shift 选 4 项，拖动一次并撤销。两窗口数量同步，重名文件内容不变。验证框选、右键、快捷键焦点及面板关闭后重复打开。
@@ -90,6 +94,12 @@ Phinder 是面向日常文件管理和摄影整理的原生 macOS 应用。用�
 | [Review.swift](../Sources/Review.swift) | 选片、播放和归档 |
 | [Encoder.swift](../Sources/Encoder.swift)、[Export.swift](../Sources/Export.swift) | 转码、合并、验证、预览和原件处理 |
 | [Scripts](../Scripts)、[Tests](../Tests) | 图标、构建、版本检查、打包和回归测试 |
+
+## Intel 验收步骤
+
+1. 在支持 macOS 15 或更高版本的 Intel Mac 上解压 `Phinder-0.2.1-Universal.zip`。记录系统版本、CPU 和机器型号，使用 `bash Scripts/verify-app.sh /path/to/Phinder.app` 验证应用。
+2. 在源码目录运行 `bash Scripts/test.sh`。确认日志为 `Testing x86_64 on x86_64`，记录失败步骤和完整错误。Apple Silicon 上执行 `bash Scripts/test.sh arm64 x86_64` 需已安装 Rosetta。
+3. 在临时目录用副本检查启动、六面板、拖动与撤销、快速查看、选片和视频工作台。记录 HEVC 压缩时间与结果，无法编码时确认原件未被改写。将实测情况补入本页，再勾选实机验收。
 
 ## 换机与 GitHub
 

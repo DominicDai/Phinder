@@ -27,11 +27,16 @@ import AVFoundation
         }
         input.markAsFinished()
         await writer.finishWriting()
+        let original = try Data(contentsOf:url)
         for q in 0...3 {
             let result = try await Encoder.run(q==3 ? [url,url]:[url],quality:q%3){_ in}
             defer {try? Files.fm.removeItem(at:result.output)}
             let clip = try await Clip(result.output)
             precondition(clip.size.width == 640 && clip.size.height == 360 && abs(clip.duration.seconds - (q==3 ? 2:1)) < 0.12)
+            let format = try await clip.track.load(.formatDescriptions).first
+            precondition(format?.mediaSubType == .hevc)
+            let source = try Data(contentsOf:url)
+            precondition(source == original)
             print("PASS",q,clip.size,clip.duration.seconds,result.bytes)
         }
     }
