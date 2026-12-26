@@ -51,6 +51,7 @@ struct Preferences: View {
                 Text(L("Videos"))
             } footer: {
                 Text(L("Applies when you next open Video Workshop. You can still change quality for each job."))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Spacer()
@@ -64,7 +65,7 @@ struct Preferences: View {
             }.listRowBackground(Color.clear)
         }
         .formStyle(.grouped)
-        .frame(minWidth: 520, idealWidth: 520, minHeight: 420, idealHeight: 460)
+        .frame(minWidth: 440, idealWidth: 460, maxWidth: 480, minHeight: 420, idealHeight: 460)
         .onChange(of: language) {
             Language.select(language)
             prompt = language != Language.current

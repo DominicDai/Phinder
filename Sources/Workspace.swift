@@ -246,13 +246,48 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
                 }
             }
             message = result.1.joined(separator:"\n")
-            finish()
+            finish(result.0)
         }
     }
-    func finish() {
+    private func finish(_ completed: [Change]) {
         busy = false
-        NotificationCenter.default.post(name:.changedFiles,object:nil)
+        guard !completed.isEmpty else { return }
+        var folders = Set<URL>()
+        for change in completed {
+            folders.insert(change.current.deletingLastPathComponent())
+            if let old = change.original { folders.insert(old.deletingLastPathComponent()) }
+        }
+        Self.notifyChanges(in: folders)
     }
+
+    static func notifyChanges(in folders: Set<URL>) {
+        NotificationCenter.default.post(name: .changedFiles, object: folders)
+    }
+
+    func refreshAffected(_ notification: Notification) async {
+        let visible = panes.prefix(count)
+        guard let folders = notification.object as? Set<URL> else {
+            visible.forEach { $0.refresh() }
+            return
+        }
+        let targets = Set(visible.map(\.dir))
+        let affected = await Task.detached(priority: .userInitiated) {
+            // Compare filesystem identities so aliases and different path spellings agree.
+            func identity(_ url: URL) -> NSObject? {
+                let fresh = URL(fileURLWithPath: url.path, isDirectory: true).resolvingSymlinksInPath()
+                return (try? fresh.resourceValues(forKeys: [.fileResourceIdentifierKey]))?.fileResourceIdentifier as? NSObject
+            }
+            var changed = Set<NSObject>()
+            for folder in folders {
+                guard let id = identity(folder) else { return targets }
+                changed.insert(id)
+                if let parent = identity(folder.deletingLastPathComponent()) { changed.insert(parent) }
+            }
+            return targets.filter { identity($0).map(changed.contains) ?? true }
+        }.value
+        for panel in panes.prefix(count) where affected.contains(panel.dir) { panel.refresh() }
+    }
+
     func stamp() {
         guard !busy else { return }
         let files = pick.filter(\.video)
@@ -271,15 +306,16 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
                 } catch { message = error.localizedDescription; break }
             }
             if !batch.isEmpty { changes.append(batch); pane.selected = Set(batch.map(\.current)) }
-            finish()
+            finish(batch)
         }
     }
     func undo() {
         guard !busy, var batch = changes.popLast() else { return }
+        let attempted = batch
         while let last = batch.last {
             do { try last.undo(); batch.removeLast(); if let url = last.original { pane.selected = [url] } }
             catch { message = error.localizedDescription; changes.append(batch); break }
         }
-        finish()
+        finish(Array(attempted.dropFirst(batch.count)))
     }
 }

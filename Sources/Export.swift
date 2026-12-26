@@ -123,7 +123,7 @@ struct Export:View {
         guard dialog.runModal() == .OK, let dest=dialog.url else{return}
         do {
             try Files.fm.copyItem(at:r.output,to:dest)
-            NotificationCenter.default.post(name:.changedFiles,object:nil)
+            Workspace.notifyChanges(in: [dest.deletingLastPathComponent()])
             if merged {clean=true;message=L("Saved to ")+dest.path}else{next()}
         } catch {message=error.localizedDescription}
     }
@@ -139,7 +139,7 @@ struct Export:View {
                 catch {message=L("Replacement failed. Original remains at ")+backup.path;return}
                 throw error
             }
-            NotificationCenter.default.post(name:.changedFiles,object:nil)
+            Workspace.notifyChanges(in: [src.deletingLastPathComponent()])
             next()
         } catch { message=error.localizedDescription }
     }

@@ -83,11 +83,50 @@ import SwiftUI
         precondition(second.active == 0 && second.count == 1)
         second.closePane(0)
         precondition(second.count == 1)
+        let other = root.appendingPathComponent("unrelated")
+        try Files.fm.createDirectory(at:other, withIntermediateDirectories:false)
+        second.count = 2
+        second.panes[0].open(target)
+        second.panes[1].open(other)
+        while second.panes.prefix(2).contains(where: { $0.loading }) { try await Task.sleep(for:.milliseconds(1)) }
+        // A marker created externally will only appear if the unrelated pane is rescanned.
+        try Data().write(to:other.appendingPathComponent("marker"))
+        var update: Task<Void, Never>?
+        let observer = NotificationCenter.default.publisher(for:.changedFiles).sink { note in
+            update = Task {
+                await w.refreshAffected(note)
+                await second.refreshAffected(note)
+            }
+        }
+        func waitForViews() async throws {
+            await update?.value
+            while p.loading || second.panes[0].loading || second.panes[1].loading {
+                try await Task.sleep(for:.milliseconds(1))
+            }
+        }
         w.perform(.move(target), p.batch(for:files[0]))
         while w.busy {try await Task.sleep(for:.milliseconds(10))}
         let moved = try Item.scan(target)
         precondition(moved.count == 4 && w.message.isEmpty)
+        try await waitForViews()
+        precondition(p.visible.count == 1 && second.panes[0].visible.count == 4 && second.panes[1].visible.isEmpty)
         w.undo()
+        try await waitForViews()
+        precondition(p.visible.count == 5 && second.panes[0].visible.isEmpty && second.panes[1].visible.isEmpty)
+        let collision = target.appendingPathComponent(files[0].lastPathComponent)
+        try Data([99]).write(to:collision)
+        w.perform(.move(target), Array(files.prefix(4)))
+        while w.busy { try await Task.sleep(for:.milliseconds(1)) }
+        try await waitForViews()
+        let untouched = try Data(contentsOf:collision)
+        precondition(untouched == Data([99]) && !w.message.isEmpty && p.visible.count == 2 && second.panes[0].visible.count == 4)
+        w.message = ""
+        w.undo()
+        try await waitForViews()
+        precondition(p.visible.count == 5 && second.panes[0].visible.count == 1)
+        observer.cancel()
+        try Files.fm.removeItem(at:collision)
+        print("PASS two workspaces, scoped refresh, collision and partial undo")
         precondition(files.allSatisfy{Files.fm.fileExists(atPath:$0.path)} && w.message.isEmpty)
         p.open(target)
         p.open(root)

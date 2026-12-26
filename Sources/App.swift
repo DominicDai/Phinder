@@ -22,6 +22,7 @@ struct Phinder: App {
             CommandGroup(replacing: .undoRedo) {}
         }
         Settings { Preferences(canRestart: RestartCheck.canRestart) }
+            .windowResizability(.contentSize)
     }
 }
 
@@ -197,8 +198,8 @@ struct Desktop:View {
         .onChange(of: w.layout) { _, layout in
             if restored { savedLayout = try? JSONEncoder().encode(layout) }
         }
-        .onReceive(NotificationCenter.default.publisher(for:.changedFiles)) { _ in
-            w.panes.prefix(w.count).forEach { $0.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for:.changedFiles)) { notification in
+            Task { await w.refreshAffected(notification) }
         }
         .onChange(of: w.count) { old, new in
             if new < old { w.panes[new..<old].forEach { $0.releaseListing() } }
