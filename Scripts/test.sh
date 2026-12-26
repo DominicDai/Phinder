@@ -18,6 +18,8 @@ for cpu in "$@"; do
     else
         "$dir/architecture"
     fi
+    swiftc "${flags[@]}" Sources/{Architecture,About}.swift Tests/AboutChecks.swift -o "$dir/about"
+    "$dir/about"
     swiftc "${flags[@]}" Sources/Files.swift Tests/Checks.swift -o "$dir/check"
     "$dir/check" --trash
     swiftc "${flags[@]}" Sources/Files.swift Sources/Encoder.swift Tests/Video.swift -o "$dir/video"

@@ -7,7 +7,7 @@ minimum=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' Info.plist)
 mkdir -p "$app/Contents"/{MacOS,Resources}
 for cpu in arm64 x86_64; do
     echo "Compiling $cpu for macOS $minimum"
-    swiftc -target "$cpu-apple-macosx$minimum" -swift-version 5 -parse-as-library \
+    swiftc -target "$cpu-apple-macosx$minimum" -swift-version 5 -parse-as-library -Osize -whole-module-optimization -Xlinker -dead_strip \
         Sources/*.swift -o ".build/Phinder-$cpu"
 done
 xcrun lipo -create .build/Phinder-arm64 .build/Phinder-x86_64 -output "$app/Contents/MacOS/Phinder"

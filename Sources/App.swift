@@ -11,18 +11,7 @@ import AVKit
         }.defaultSize(width:1160,height:750)
         .commands {
             CommandGroup(replacing: .appInfo) {
-                Button("关于 Phinder") {
-                    let style = NSMutableParagraphStyle()
-                    style.alignment = .center
-                    style.lineSpacing = 5
-                    let package = Architecture.package(Bundle.main.executableArchitectures)
-                    let info = NSAttributedString(
-                        string: "当前运行 · \(Architecture.running)\n安装包 · \(package)",
-                        attributes: [.paragraphStyle: style, .font: NSFont.systemFont(ofSize: 12),
-                                     .foregroundColor: NSColor.labelColor]
-                    )
-                    NSApp.orderFrontStandardAboutPanel(options: [.credits: info])
-                }
+                Button("关于 Phinder") { About.show() }
             }
             CommandGroup(replacing: .undoRedo) {}
         }

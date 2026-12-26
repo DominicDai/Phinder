@@ -1,12 +1,12 @@
 # Phinder
 
-macOS 原生文件管理与照片、视频整理工具。当前版本 0.2.2 为本机试用版，建议先用素材副本试用。
+macOS 原生文件管理与照片、视频整理工具。当前版本 0.2.3 为本机试用版，建议先用素材副本试用。
 
 **[产品与版本迭代手册](docs/PRODUCT.md)** · 版本记录、开发入口、已知问题、换机与 GitHub 发布流程。
 
 ## 构建与运行
 
-默认构建 Universal 2 应用，包含 arm64 和 x86_64，部署目标为 macOS 15。Intel 实机兼容性待验收。本机验证环境为 Apple Silicon、macOS 26、Swift 6.2 和 Command Line Tools。无外部包依赖。构建脚本生成本地临时签名，不包含 Developer ID 或公证。
+默认构建 Universal 2 应用，包含 arm64 和 x86_64，部署目标为 macOS 15。在匹配的 Mac 上默认原生运行，无需 Rosetta。Intel 实机兼容性待验收。本机验证环境为 Apple Silicon、macOS 26、Swift 6.2 和 Command Line Tools。无外部包依赖。构建脚本生成本地临时签名，不包含 Developer ID 或公证。
 
 ```sh
 bash Scripts/build.sh
