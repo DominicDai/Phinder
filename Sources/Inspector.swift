@@ -34,6 +34,7 @@ struct FileDetails: View {
     let item: Item
     @Environment(\.dismiss) private var dismiss
     @State private var dimensions: String?
+    @State private var photo: PhotoInfo?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -48,6 +49,11 @@ struct FileDetails: View {
                 LabeledContent("大小", value: ByteCountFormatter.string(fromByteCount: Int64(item.size), countStyle: .file))
             }
             if let dimensions { LabeledContent("分辨率", value: dimensions) }
+            if let photo {
+                ForEach(photo.fields.indices, id: \.self) { i in
+                    LabeledContent(photo.fields[i].0, value:photo.fields[i].1)
+                }
+            }
             LabeledContent("创建时间", value: values?.creationDate?.formatted() ?? "—")
             LabeledContent("修改时间", value: item.date == .distantPast ? "—" : item.date.formatted())
             Text(item.url.path).textSelection(.enabled).foregroundStyle(.secondary)
@@ -59,13 +65,8 @@ struct FileDetails: View {
         }.padding(22).frame(width: 420)
         .task {
             if item.photo {
-                dimensions = await Task.detached {
-                    guard let image = CGImageSourceCreateWithURL(item.url as CFURL, nil),
-                          let info = CGImageSourceCopyPropertiesAtIndex(image, 0, nil) as? [CFString: Any],
-                          let x = info[kCGImagePropertyPixelWidth] as? Int,
-                          let y = info[kCGImagePropertyPixelHeight] as? Int else { return nil as String? }
-                    return "\(x) × \(y)"
-                }.value
+                photo = await Task.detached { PhotoInfo(item.url) }.value
+                if let size = photo?.pixels { dimensions = "\(Int(size.width)) × \(Int(size.height))" }
             } else if item.video, let clip = try? await Clip(item.url) {
                 dimensions = "\(Int(clip.size.width)) × \(Int(clip.size.height))"
             }

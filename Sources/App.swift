@@ -226,7 +226,10 @@ struct Browser:View {
     func cell(_ item:Item)->some View {
         let layout = p.grid ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
         return layout {
-            Thumbnail(item:item).frame(width:p.grid ? p.width*0.86:24,height:p.grid ? p.width*0.65:24)
+            Group {
+                if item.video && p.grid { VideoHover(item:item) }
+                else { Thumbnail(item:item) }
+            }.frame(width:p.grid ? p.width*0.86:24,height:p.grid ? p.width*0.65:24)
             Text(item.name).lineLimit(1).truncationMode(.middle).font(.callout)
             if !p.grid { Spacer(); if !item.folder {Text(ByteCountFormatter.string(fromByteCount:Int64(item.size),countStyle:.file)).foregroundStyle(.secondary).font(.caption)} }
         }.padding(5).frame(maxWidth:.infinity)

@@ -3,7 +3,6 @@ import AVKit
 struct Review:View {
     @Bindable var w:Workspace
     @State private var player = AVPlayer()
-    @State private var image:NSImage?
     var body:some View {
         HSplitView {
             VStack {
@@ -20,8 +19,7 @@ struct Review:View {
                 Group {
                     if let item = w.current {
                         if item.video { VideoPlayer(player:player) }
-                        else if let image { Image(nsImage:image).resizable().scaledToFit() }
-                        else {Button("系统快速查看"){w.preview()}}
+                        else { PhotoView(item:item) { w.preview() }.id(item) }
                     } else {Text("已浏览完毕")}
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
                 HStack {
@@ -52,14 +50,10 @@ struct Review:View {
                     Spacer()
                 }.padding().frame(minWidth:160,idealWidth:210)
             }
-        }.task(id:w.current?.url){
-            player.pause(); player.replaceCurrentItem(with:nil); image=nil
-            guard let item=w.current else{return}
-            if item.video {player.replaceCurrentItem(with:AVPlayerItem(url:item.url))}
-            else {
-                let loaded = await Task.detached { NSImage(contentsOf:item.url) }.value
-                if !Task.isCancelled {image=loaded}
-            }
+        }.task(id:w.current){
+            player.pause()
+            let video = w.current.flatMap { $0.video ? AVPlayerItem(url:$0.url) : nil }
+            player.replaceCurrentItem(with:video)
         }.onDisappear{player.pause()}
     }
 }

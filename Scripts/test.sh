@@ -22,8 +22,10 @@ for cpu in "$@"; do
     "$dir/about"
     swiftc "${flags[@]}" Sources/Files.swift Tests/Checks.swift -o "$dir/check"
     "$dir/check" --trash
-    swiftc "${flags[@]}" Sources/Files.swift Sources/Encoder.swift Tests/Video.swift -o "$dir/video"
+    swiftc "${flags[@]}" Sources/{Files,Encoder,Thumbnail,VideoHover}.swift Tests/Video.swift -o "$dir/video"
     "$dir/video"
+    swiftc "${flags[@]}" Sources/{Files,PhotoView}.swift Tests/PhotoChecks.swift -o "$dir/photo"
+    "$dir/photo"
     swiftc "${flags[@]}" Sources/{Files,Workspace,Layout}.swift Tests/LayoutChecks.swift -o "$dir/layout"
     "$dir/layout"
     swiftc "${flags[@]}" Sources/{Files,Thumbnail}.swift Tests/ThumbnailChecks.swift -o "$dir/thumbnail"

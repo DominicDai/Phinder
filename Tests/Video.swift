@@ -28,6 +28,13 @@ import AVFoundation
         input.markAsFinished()
         await writer.finishWriting()
         let original = try Data(contentsOf:url)
+        let sampler = try await VideoSampler(url:url)
+        let start = try await sampler.sample(at:0)
+        let middle = try await sampler.sample(at:0.5)
+        let end = try await sampler.sample(at:1)
+        precondition(start.actualTime < middle.actualTime && middle.actualTime < end.actualTime)
+        precondition(end.image.width <= 384 && end.image.height <= 288)
+        print("PASS hover preview frame order and size")
         for q in 0...3 {
             let result = try await Encoder.run(q==3 ? [url,url]:[url],quality:q%3){_ in}
             defer {try? Files.fm.removeItem(at:result.output)}
