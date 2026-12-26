@@ -1,0 +1,199 @@
+import SwiftUI
+import QuickLook
+import QuickLookThumbnailing
+import AVKit
+
+@main struct Phinder: App {
+    var body:some Scene {
+        WindowGroup {
+            Desktop()
+                .frame(minWidth:870,minHeight:570)
+        }.defaultSize(width:1160,height:750)
+        .commands { CommandGroup(replacing:.undoRedo) {} }
+    }
+}
+
+struct Desktop:View {
+    @State private var w = Workspace()
+    @SceneStorage("paths") private var paths = ""
+    @SceneStorage("panels") private var panels = 1
+    @AppStorage("favorites") private var favorites = ""
+    @State private var prompt = ""; @State private var name = ""
+    @Environment(\.openWindow) private var openWindow
+    var body:some View {
+        @Bindable var w = w
+        Group {
+            if w.reviewing { Review(w:w) }
+            else {
+                NavigationSplitView {
+                    List {
+                        Section("个人") {
+                            ForEach(["","Desktop","Downloads","Documents","Pictures","Movies"],id:\.self) { key in
+                                let dir = Files.fm.homeDirectoryForCurrentUser.appendingPathComponent(key)
+                                place(dir,["":"house","Desktop":"desktopcomputer","Downloads":"arrow.down.circle","Documents":"doc","Pictures":"photo","Movies":"film"][key]!)
+                            }
+                        }
+                        Section("收藏") {
+                            ForEach(favorites.components(separatedBy:"\n").filter{ !$0.isEmpty },id:\.self) { path in
+                                place(URL(fileURLWithPath:path),"star")
+                                    .contextMenu { Button("取消收藏"){ favorites = favorites.components(separatedBy:"\n").filter{$0 != path}.joined(separator:"\n") } }
+                            }
+                            Button("收藏当前目录",systemImage:"star.badge.plus") {
+                                if !favorites.components(separatedBy:"\n").contains(w.pane.dir.path) { favorites += "\n"+w.pane.dir.path }
+                            }
+                        }
+                        Section("磁盘") {
+                            ForEach(Files.fm.mountedVolumeURLs(includingResourceValuesForKeys:nil,options:.skipHiddenVolumes) ?? [],id:\.self) { place($0,"externaldrive") }
+                        }
+                    }.listStyle(.sidebar).navigationSplitViewColumnWidth(min:145,ideal:175,max:250)
+                } detail: {
+                    HSplitView {
+                        ForEach(0..<(w.count+1)/2,id:\.self) { col in
+                            VSplitView {
+                                let first = w.count % 2 == 1 ? max(0,col*2-1) : col*2
+                                panel(first)
+                                if w.count % 2 == 0 || col > 0 { panel(first+1) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Phinder")
+        .toolbar {
+            if !w.reviewing {
+                Button("打开文件夹",systemImage:"folder"){ if let url = w.choose(){ w.pane.open(url) } }.keyboardShortcut("o")
+                Menu {
+                    ForEach(1...6,id:\.self) { n in
+                        Button("\(n) 个面板") { w.active = min(w.active,n-1); w.count = n; panels = n }
+                            .keyboardShortcut(KeyEquivalent(Character(String(n))))
+                    }
+                } label:{ Label("\(w.count) 面板",systemImage:"rectangle.split.3x1") }
+                Button("选片",systemImage:"rectangle.on.rectangle.angled"){ w.review() }.disabled(w.media.isEmpty)
+                Button("快速查看",systemImage:"eye"){ w.preview() }.keyboardShortcut(.space,modifiers:[])
+                Button("新建文件夹",systemImage:"folder.badge.plus"){ ask(true) }.keyboardShortcut("n",modifiers:[.command,.shift])
+            }
+            Button("按拍摄时间命名",systemImage:"calendar.badge.clock"){w.stamp()}.disabled(!w.pick.contains(where:{$0.video})).help("按拍摄时间命名")
+            Button("移入废纸篓",systemImage:"trash"){w.perform(.trash)}.disabled(w.pick.isEmpty).keyboardShortcut(.delete)
+            Button("撤销",systemImage:"arrow.uturn.backward"){ w.undo() }.disabled(w.changes.isEmpty).keyboardShortcut("z")
+            if w.busy { ProgressView().controlSize(.small) }
+        }
+        .background {
+            if !w.reviewing {
+                HStack {
+                    Button("复制"){w.copy(false)}.keyboardShortcut("c")
+                    Button("剪切"){w.copy(true)}.keyboardShortcut("x")
+                    Button("粘贴"){w.paste()}.keyboardShortcut("v")
+                    Button("全选"){w.pane.selected = Set(w.pane.visible.map(\.url))}.keyboardShortcut("a")
+                    Button("刷新"){w.pane.refresh()}.keyboardShortcut("r")
+                }.opacity(0).frame(width:0,height:0).clipped()
+            }
+        }
+        .quickLookPreview($w.quick)
+        .alert(prompt,isPresented:Binding(get:{!prompt.isEmpty},set:{if !$0 {prompt=""}})) {
+            TextField("名称",text:$name)
+            Button("取消",role:.cancel){}
+            Button("好"){w.perform(prompt=="重命名" ? .rename(name) : .mkdir(name))}
+        }
+        .alert("操作提示",isPresented:Binding(get:{!w.message.isEmpty},set:{if !$0 {w.message=""}})) { Button("好"){} } message:{Text(w.message)}
+        .onAppear {
+            w.count = panels
+            for (p,path) in zip(w.panes,paths.components(separatedBy:"\n")) where !path.isEmpty { p.dir = URL(fileURLWithPath:path) }
+        }
+        .onChange(of:w.panes.map(\.dir)) { paths = w.panes.map{ $0.dir.path }.joined(separator:"\n") }
+        .onReceive(NotificationCenter.default.publisher(for:.changedFiles)){_ in w.panes.prefix(w.count).forEach{$0.refresh()} }
+    }
+    func place(_ url:URL,_ icon:String)->some View {
+        Button { w.pane.open(url) } label:{ Label(Files.fm.displayName(atPath:url.path),systemImage:icon) }.buttonStyle(.plain)
+    }
+    func ask(_ create:Bool) { name = create ? "新建文件夹" : w.pick.first?.name ?? ""; prompt = create ? "新建文件夹" : "重命名" }
+    func panel(_ i:Int)->some View {
+        Browser(p:w.panes[i],w:w,index:i,rename:{ask(false)})
+    }
+}
+
+struct Browser:View {
+    @Bindable var p:Pane
+    let w:Workspace, index:Int, rename:()->Void
+    @State private var over = false
+    var body:some View {
+        let entries = p.visible
+        VStack(spacing:0) {
+            HStack(spacing:8) {
+                Button("",systemImage:"chevron.left"){if let u=p.back.popLast(){p.forward.append(p.dir);p.open(u,history:false)}}.disabled(p.back.isEmpty)
+                Button("",systemImage:"chevron.right"){if let u=p.forward.popLast(){p.back.append(p.dir);p.open(u,history:false)}}.disabled(p.forward.isEmpty)
+                Button("",systemImage:"arrow.up"){p.open(p.dir.deletingLastPathComponent())}
+                Text(Files.fm.displayName(atPath:p.dir.path)).fontWeight(.semibold).lineLimit(1).help(p.dir.path)
+                Spacer()
+                Button("",systemImage:p.grid ? "list.bullet":"square.grid.2x2"){p.grid.toggle()}
+                Menu {
+                    Picker("排序",selection:$p.sort){Text("名称").tag(0); Text("修改日期").tag(1);Text("大小").tag(2)}
+                    Button("刷新"){p.refresh()}
+                    Button("粘贴"){w.active=index;w.paste()}
+                } label:{Image(systemName:"ellipsis.circle")}.menuStyle(.borderlessButton).fixedSize()
+            }.buttonStyle(.borderless).padding(10)
+            HStack {
+                Picker("",selection:$p.filter){Text("全部").tag(0);Text("照片").tag(1);Text("视频").tag(2)}.pickerStyle(.segmented).fixedSize()
+                TextField("搜索",text:$p.query).textFieldStyle(.roundedBorder)
+            }.padding(.horizontal,8).padding(.bottom,8)
+            Divider()
+            ScrollView {
+                LazyVGrid(columns:p.grid ? [GridItem(.adaptive(minimum:p.width))] : [GridItem(.flexible())],spacing:5) {
+                    ForEach(entries){ item in cell(item) }
+                }.padding(8)
+            }.overlay {
+                if p.loading { ProgressView() }
+                else if !p.error.isEmpty { Text(p.error).padding() }
+                else if entries.isEmpty { Text("没有项目").foregroundStyle(.secondary) }
+            }
+            Divider()
+            HStack {
+                Text("\(entries.count) 项").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                if p.grid {Slider(value:$p.width,in:72...188).frame(width:90).controlSize(.small)}
+            }.padding(8)
+        }.frame(minWidth:218,maxWidth:.infinity,minHeight:185,maxHeight:.infinity)
+        .background(Color(nsColor:.textBackgroundColor))
+        .overlay(Rectangle().stroke(Color.accentColor,lineWidth:over ? 5 : (w.active==index ? 2 : 0)).allowsHitTesting(false))
+        .simultaneousGesture(TapGesture().onEnded{w.active=index})
+        .dropDestination(for:URL.self){urls,_ in guard urls.allSatisfy(\.isFileURL) else{return false}; w.perform(.move(p.dir),urls);return true} isTargeted:{over=$0}
+        .onAppear{p.refresh()}
+        .onChange(of:p.filter){p.selected=[]}
+        .onChange(of:p.query){p.selected=[]}
+    }
+    func cell(_ item:Item)->some View {
+        let layout = p.grid ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+        return layout {
+            Thumbnail(url:item.url).frame(width:p.grid ? p.width*0.86:24,height:p.grid ? p.width*0.65:24)
+            Text(item.name).lineLimit(1).truncationMode(.middle).font(.callout)
+            if !p.grid { Spacer(); if !item.folder {Text(ByteCountFormatter.string(fromByteCount:Int64(item.size),countStyle:.file)).foregroundStyle(.secondary).font(.caption)} }
+        }.padding(5).frame(maxWidth:.infinity)
+        .background(p.selected.contains(item.url) ? Color.accentColor.opacity(0.23) : Color.clear,in:RoundedRectangle(cornerRadius:7))
+        .contentShape(Rectangle())
+        .onTapGesture(count:2){ w.active=index; if item.folder{p.open(item.url)}else{ NSWorkspace.shared.open(item.url) } }
+        .simultaneousGesture(TapGesture().onEnded {
+            w.active=index
+            if NSEvent.modifierFlags.contains(.command){p.selected.formSymmetricDifference([item.url])}else{p.selected=[item.url]}
+        })
+        .draggable(item.url)
+        .contextMenu {
+            Button("快速查看"){w.quick=item.url}
+            Button("重命名"){w.active=index;p.selected=[item.url];rename()}
+            Button("复制"){w.active=index;p.selected=[item.url];w.copy(false)}
+            Button("移入废纸篓"){w.active=index;w.perform(.trash,[item.url])}
+        }
+    }
+}
+
+struct Thumbnail:View {
+    let url:URL
+    @State private var image:NSImage?
+    var body:some View {
+        Image(nsImage:image ?? NSWorkspace.shared.icon(forFile:url.path)).resizable().scaledToFit()
+            .task(id:url) {
+                let request = QLThumbnailGenerator.Request(fileAt:url,size:CGSize(width:300,height:240),scale:1,representationTypes:.all)
+                let result = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for:request)
+                if !Task.isCancelled {image = result?.nsImage}
+            }
+    }
+}
