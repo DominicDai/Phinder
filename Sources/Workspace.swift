@@ -5,13 +5,17 @@ private struct Listing {
     var rows = [Item]()
     var media = [Item]()
     var positions = [URL: Int]()
+    var counts = [0, 0, 0]
 
     init() {}
     init(_ sorted: [Item], filter: Int = 0, query: String = "") throws {
         for item in sorted {
             try Task.checkCancellation()
-            if filter == 1 && !item.photo || filter == 2 && !item.video { continue }
             if !query.isEmpty && !item.name.localizedCaseInsensitiveContains(query) { continue }
+            counts[0] += 1
+            if item.photo { counts[1] += 1 }
+            if item.video { counts[2] += 1 }
+            if filter == 1 && !item.photo || filter == 2 && !item.video { continue }
             rows.append(item)
             if item.photo || item.video {
                 positions[item.url] = media.count
@@ -38,6 +42,7 @@ private struct Listing {
     var query = "" { didSet { if oldValue != query { resetFilter() } } }
     var error = ""
     init(_ url:URL) { dir = url }
+    var counts: [Int] { listing.counts }
     var visible: [Item] { listing.rows }
     var media: [Item] { listing.media }
     var currentIndex: Int? {
@@ -176,7 +181,7 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
         panel.canChooseDirectories = true; panel.canChooseFiles = false
         return panel.runModal() == .OK ? panel.url : nil
     }
-    func preview() { quick = pick.first?.url }
+    func preview() { quick = quick == nil ? pick.first?.url : nil }
     func review() {
         if let item = current ?? media.first {
             pane.selected = [item.url]; reviewing = true; archive = false

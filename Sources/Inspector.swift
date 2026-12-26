@@ -23,7 +23,7 @@ struct PathBar: View {
                         }.help("前往 " + url.path)
                     }
                 }.fixedSize()
-            }.scrollIndicators(.hidden).defaultScrollAnchor(.trailing).id(p.dir)
+            }.scrollIndicators(.hidden).defaultScrollAnchor(.trailing).defaultScrollAnchor(.leading, for: .alignment).id(p.dir)
             Button("复制路径", systemImage: "doc.on.doc") { Self.copy(p.dir.path) }
                 .labelStyle(.iconOnly).help("复制当前文件夹的完整路径")
         }.font(.caption).foregroundStyle(.secondary).buttonStyle(.plain)

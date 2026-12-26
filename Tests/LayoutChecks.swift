@@ -18,6 +18,25 @@ import SwiftUI
         while p.loading { try await Task.sleep(for:.milliseconds(1)) }
         let files = p.visible.map(\.url)
         precondition(files.count == 5 && p.breadcrumbs.first?.path == "/" && p.breadcrumbs.last == root)
+        precondition(p.counts == [6,5,0])
+        precondition(p.moveSelection(by:1) == files[0])
+        precondition(p.moveSelection(by:2) == files[2])
+        w.preview()
+        precondition(w.quick == files[2])
+        w.preview()
+        precondition(w.quick == nil)
+        precondition(p.moveSelection(by:10) == files[4])
+        precondition(p.moveSelection(by:-10) == files[0])
+        p.query = "2"
+        while p.loading { try await Task.sleep(for:.milliseconds(1)) }
+        precondition(p.counts == [1,1,0] && p.selected.isEmpty)
+        w.active = 1
+        precondition(w.pane.query.isEmpty && w.pane.moveSelection(by:1) == nil)
+        w.active = 0
+        precondition(w.pane.query == "2")
+        p.query = ""
+        while p.loading { try await Task.sleep(for:.milliseconds(1)) }
+        print("PASS panel search scope, counts, navigation, preview selection and dismissal")
         p.select(files[3], modifiers: [])
         p.select(files[1], modifiers: .shift)
         precondition(p.selected == Set(files[1...3]))

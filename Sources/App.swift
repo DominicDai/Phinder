@@ -17,7 +17,24 @@ import AVKit
     }
 }
 
+enum BrowserFocus: Hashable {
+    case files(ObjectIdentifier)
+    case search
+}
+
 struct Desktop:View {
+    @FocusState private var focus: BrowserFocus?
+    @State private var searchOpen = false
+    private var editing: Bool { focus == .search || !prompt.isEmpty }
+    private func focusFiles() {
+        focus = .files(ObjectIdentifier(w.pane))
+        if w.pane.query.isEmpty { searchOpen = false }
+    }
+    private func closeSearch() {
+        w.pane.query = ""
+        searchOpen = false
+        focusFiles()
+    }
     @State private var w = Workspace()
     @State private var exportURLs = [URL]()
     @SceneStorage("layout.v2") private var savedLayout: Data?
@@ -81,7 +98,7 @@ struct Desktop:View {
                     .help("切换布局（⌘1–⌘6）\n在当前窗口中并排查看 1 至 6 个文件夹。")
                 Button("选片",systemImage:"rectangle.on.rectangle.angled"){ w.review() }.disabled(w.media.isEmpty)
                     .help("选片\n大图浏览照片和视频，可逐项筛选或移动到归档文件夹。")
-                Button("快速查看",systemImage:"eye"){ w.preview() }.keyboardShortcut(.space,modifiers:[])
+                Button("快速查看",systemImage:"eye"){ focusFiles(); w.preview() }.disabled(w.pick.isEmpty)
                     .help("快速查看（空格）\n使用系统快速查看预览选中的文件。")
                 Button("新建文件夹",systemImage:"folder.badge.plus"){ ask(true) }.keyboardShortcut("n",modifiers:[.command,.shift])
                     .help("新建文件夹（⇧⌘N）\n在当前目录中创建并命名一个文件夹。")
@@ -90,14 +107,32 @@ struct Desktop:View {
                 .help("视频压缩与合并\n选中视频后，选择画质逐段压缩，或调整顺序后合并。")
             Button("按拍摄时间命名",systemImage:"calendar.badge.clock"){w.stamp()}.disabled(!w.pick.contains(where:{$0.video}))
                 .help("按拍摄时间命名\n直接按拍摄时间重命名选中的视频，缺失时使用文件创建时间。")
-            Button("移入废纸篓",systemImage:"trash"){w.perform(.trash)}.disabled(w.pick.isEmpty || w.busy).keyboardShortcut(.delete)
+            Button("移入废纸篓",systemImage:"trash"){w.perform(.trash)}.disabled(editing || w.pick.isEmpty || w.busy).keyboardShortcut(.delete)
                 .help("移入废纸篓（⌘Delete）\n将选中的项目移到废纸篓，可按 ⌘Z 撤销。")
-            Button("撤销",systemImage:"arrow.uturn.backward"){ w.undo() }.disabled(w.changes.isEmpty).keyboardShortcut("z")
+            Button("撤销",systemImage:"arrow.uturn.backward"){ w.undo() }.disabled(editing || w.changes.isEmpty).keyboardShortcut("z")
                 .help("撤销（⌘Z）\n撤销当前窗口中上一次可恢复的文件操作。")
             if w.busy { ProgressView().controlSize(.small) }
+            if !w.reviewing {
+                Button("搜索", systemImage:"magnifyingglass") {
+                    searchOpen = true
+                    focus = .search
+                }.keyboardShortcut("f").help("搜索当前文件夹（⌘F）")
+                if searchOpen {
+                    HStack(spacing:4) {
+                        TextField("搜索当前文件夹", text:Binding(get:{w.pane.query},set:{w.pane.query=$0}))
+                            .textFieldStyle(.roundedBorder).frame(width:165)
+                            .focused($focus,equals:.search)
+                            .onAppear { focus = .search }
+                            .onSubmit { focusFiles() }
+                            .onExitCommand { closeSearch() }
+                        Button("关闭搜索",systemImage:"xmark.circle.fill") { closeSearch() }
+                            .buttonStyle(.plain).labelStyle(.iconOnly).help("清除并关闭搜索（Esc）")
+                    }
+                }
+            }
         }
         .background {
-            if !w.reviewing {
+            if !w.reviewing && !editing {
                 HStack {
                     Button("复制"){w.copy(false)}.keyboardShortcut("c")
                     Button("剪切"){w.copy(true)}.keyboardShortcut("x")
@@ -108,7 +143,19 @@ struct Desktop:View {
             }
         }
         .sheet(isPresented:Binding(get:{!exportURLs.isEmpty},set:{if !$0 {exportURLs=[]}})){Export(w:w,urls:exportURLs)}
-        .quickLookPreview($w.quick)
+        .quickLookPreview($w.quick, in: w.quick == nil ? [] : w.pane.visible.map(\.url))
+        .onChange(of:w.quick) { _, url in
+            if let url {
+                if !w.pane.selected.contains(url) { w.pane.selected = [url] }
+            } else if !w.reviewing { focusFiles() }
+        }
+        .onChange(of:ObjectIdentifier(w.pane)) { _, _ in
+            searchOpen = !w.pane.query.isEmpty
+            focusFiles()
+        }
+        .onChange(of:w.pane.dir) { if !w.reviewing { focusFiles() } }
+        .onChange(of:w.reviewing) { if !w.reviewing { focusFiles() } }
+        .onChange(of:prompt) { if prompt.isEmpty { focusFiles() } }
         .alert(prompt,isPresented:Binding(get:{!prompt.isEmpty},set:{if !$0 {prompt=""}})) {
             TextField("名称",text:$name)
             Button("取消",role:.cancel){}
@@ -118,7 +165,7 @@ struct Desktop:View {
         .onAppear {
             guard !restored else { return }
             restored = true
-            defer { w.panes.prefix(w.count).forEach { $0.loadIfNeeded() } }
+            defer { w.panes.prefix(w.count).forEach { $0.loadIfNeeded() }; focusFiles() }
             if let savedLayout, let layout = try? JSONDecoder().decode(Layout.self, from: savedLayout) {
                 w.restore(layout)
                 return
@@ -138,64 +185,30 @@ struct Desktop:View {
         }
     }
     func place(_ url:URL,_ icon:String)->some View {
-        Button { w.pane.open(url) } label:{ Label(Files.fm.displayName(atPath:url.path),systemImage:icon) }.buttonStyle(.plain)
+        Button { w.pane.open(url); focusFiles() } label:{ Label(Files.fm.displayName(atPath:url.path),systemImage:icon) }.buttonStyle(.plain)
     }
     func ask(_ create:Bool) { creating=create; name = create ? "新建文件夹" : w.pick.first?.name ?? ""; prompt = create ? "新建文件夹" : "重命名" }
     func panel(_ i:Int)->some View {
-        Browser(p:w.panes[i],w:w,index:i,rename:{ask(false)})
+        Browser(p:w.panes[i],w:w,index:i,rename:{ask(false)},focus:$focus,
+                activate:{ w.active=i; focusFiles() },closeSearch:closeSearch)
     }
 }
 
 struct Browser:View {
     @Bindable var p:Pane
     let w:Workspace, index:Int, rename:()->Void
+    var focus: FocusState<BrowserFocus?>.Binding
+    let activate: () -> Void
+    let closeSearch: () -> Void
     @State private var over = false
     @State private var info: Item?
     var body:some View {
         let entries = p.visible
         VStack(spacing:0) {
-            HStack(spacing:8) {
-                Button("",systemImage:"chevron.left"){if let u=p.back.popLast(){p.forward.append(p.dir);p.open(u,history:false)}}.disabled(p.back.isEmpty).help("后退")
-                Button("",systemImage:"chevron.right"){if let u=p.forward.popLast(){p.back.append(p.dir);p.open(u,history:false)}}.disabled(p.forward.isEmpty).help("前进")
-                Button("",systemImage:"arrow.up"){p.open(p.dir.deletingLastPathComponent())}.help("前往上级文件夹")
-                Image(systemName: "folder.fill").foregroundStyle(w.active == index ? Color.accentColor : .secondary)
-                Text(Files.fm.displayName(atPath:p.dir.path)).fontWeight(.semibold).lineLimit(1).help(p.dir.path)
-                Spacer()
-                Button("",systemImage:p.grid ? "list.bullet":"square.grid.2x2"){p.grid.toggle()}.help(p.grid ? "切换到列表" : "切换到图标")
-                Menu {
-                    Picker("排序",selection:$p.sort){Text("名称").tag(0); Text("修改日期").tag(1);Text("大小").tag(2)}
-                    Button("复制文件夹路径") { PathBar.copy(p.dir.path) }
-                    Button("在访达中打开") { NSWorkspace.shared.open(p.dir) }
-                    Button("刷新"){p.refresh()}
-                    if w.count > 1 {
-                        Menu("交换面板") {
-                            ForEach(0..<w.count, id: \.self) { other in
-                                if other != index {
-                                    Button("\(other+1) · \(w.panes[other].dir.lastPathComponent)") {
-                                        w.swap(index, with: other)
-                                    }
-                                }
-                            }
-                        }
-                        Button("关闭此面板") { w.closePane(index) }
-                    }
-                    Button("粘贴"){w.active=index;w.paste()}
-                } label:{Image(systemName:"ellipsis.circle")}.menuStyle(.borderlessButton).fixedSize().help("排序、路径与面板管理")
-            }.buttonStyle(.borderless).padding(10)
-            PathBar(p: p).padding(.horizontal, 10).padding(.bottom, 7)
-            HStack {
-                Picker("",selection:$p.filter){Text("全部").tag(0);Text("照片").tag(1);Text("视频").tag(2)}.pickerStyle(.segmented).fixedSize()
-                TextField("搜索",text:$p.query).textFieldStyle(.roundedBorder)
-            }.padding(.horizontal,8).padding(.bottom,8)
+            PaneHeader(p:p,w:w,index:index,activate:activate)
             Divider()
             GeometryReader { viewport in
-                ScrollView {
-                    LazyVGrid(columns:p.grid ? [GridItem(.adaptive(minimum:p.width))] : [GridItem(.flexible())],spacing:5) {
-                        ForEach(entries){ item in cell(item) }
-                    }.padding(8)
-                    .frame(maxWidth:.infinity,minHeight:viewport.size.height,alignment:.top)
-                    .modifier(Marquee(pane:p) { w.active=index })
-                }
+                files(viewport.size)
             }.overlay {
                 if p.loading { ProgressView() }
                 else if !p.error.isEmpty { Text(p.error).padding() }
@@ -213,7 +226,7 @@ struct Browser:View {
         }.frame(minWidth:218,maxWidth:.infinity,minHeight:185,maxHeight:.infinity)
         .background(Color(nsColor:.textBackgroundColor))
         .overlay(Rectangle().stroke(Color.accentColor,lineWidth:over ? 5 : (w.active==index ? 2 : 0)).allowsHitTesting(false))
-        .simultaneousGesture(TapGesture().onEnded{w.active=index})
+        .simultaneousGesture(TapGesture().onEnded{activate()})
         .dropDestination(for:FileDrag.self) { payload, _ in
             let urls = payload.flatMap(\.urls)
             guard !w.busy, !urls.isEmpty, urls.allSatisfy(\.isFileURL) else { return false }
@@ -223,6 +236,45 @@ struct Browser:View {
         .onAppear { p.loadIfNeeded() }
         .sheet(item:$info) { FileDetails(item:$0) }
     }
+    private func files(_ size: CGSize) -> some View {
+        ScrollViewReader { reader in
+            ScrollView {
+                LazyVGrid(columns:p.grid ? [GridItem(.adaptive(minimum:p.width))] : [GridItem(.flexible())],spacing:5) {
+                    ForEach(p.visible){ item in cell(item) }
+                }.padding(8)
+                .frame(maxWidth:.infinity,minHeight:size.height,alignment:.top)
+                .modifier(Marquee(pane:p,activate:activate))
+            }
+            .focusable().focusEffectDisabled()
+            .focused(focus,equals:.files(ObjectIdentifier(p)))
+            .onKeyPress(.space) {
+                guard w.active == index, !p.selected.isEmpty else {return .ignored}
+                w.preview()
+                return .handled
+            }
+            .onKeyPress(.escape) {
+                guard w.active == index else {return .ignored}
+                if w.quick != nil { w.quick = nil } else { closeSearch() }
+                return .handled
+            }
+            .onKeyPress(keys:[.leftArrow,.rightArrow,.upArrow,.downArrow]) { key in
+                move(key, width:size.width, reader:reader)
+            }
+        }
+    }
+
+    private func move(_ key: KeyPress, width: CGFloat, reader: ScrollViewProxy) -> KeyPress.Result {
+        guard w.active == index, key.modifiers.intersection([.command,.option,.control]).isEmpty else {return .ignored}
+        let columns = p.grid ? max(1,Int((width - 8.0)/(CGFloat(p.width) + 8.0))) : 1
+        let delta = (key.key == .leftArrow || key.key == .rightArrow) ? 1 : columns
+        let backwards = key.key == .leftArrow || key.key == .upArrow
+        if let url = p.moveSelection(by:backwards ? -delta : delta) {
+            reader.scrollTo(url)
+            if w.quick != nil { w.quick = url }
+        }
+        return .handled
+    }
+
     func cell(_ item:Item)->some View {
         let layout = p.grid ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
         return layout {
@@ -237,7 +289,7 @@ struct Browser:View {
         .contentShape(Rectangle())
         .onTapGesture(count:2){ w.active=index; if item.folder{p.open(item.url)}else{ NSWorkspace.shared.open(item.url) } }
         .simultaneousGesture(TapGesture().onEnded {
-            w.active=index
+            activate()
             p.select(item.url, modifiers:NSEvent.modifierFlags)
         })
         .background {
@@ -250,7 +302,7 @@ struct Browser:View {
                 .padding(10).background(.regularMaterial,in:RoundedRectangle(cornerRadius:8))
         }
         .contextMenu {
-            Button("快速查看"){w.quick=item.url}
+            Button("快速查看"){activate();w.quick=item.url}
             Button("显示简介") { info = item }
             Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting(p.batch(for:item.url)) }
             Button("复制路径") { PathBar.copy(p.batch(for:item.url).map(\.path).joined(separator:"\n")) }
