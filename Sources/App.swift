@@ -15,11 +15,12 @@ import AVKit
 
 struct Desktop:View {
     @State private var w = Workspace()
+    @State private var exportURLs = [URL]()
     @SceneStorage("paths") private var paths = ""
     @SceneStorage("panels") private var panels = 1
     @AppStorage("favorites") private var favorites = ""
     @State private var prompt = ""; @State private var name = ""
-    @Environment(\.openWindow) private var openWindow
+    @State private var creating = false
     var body:some View {
         @Bindable var w = w
         Group {
@@ -48,7 +49,7 @@ struct Desktop:View {
                     }.listStyle(.sidebar).navigationSplitViewColumnWidth(min:145,ideal:175,max:250)
                 } detail: {
                     HSplitView {
-                        ForEach(0..<(w.count+1)/2,id:\.self) { col in
+                        ForEach(0..<((w.count+1)/2),id:\.self) { col in
                             VSplitView {
                                 let first = w.count % 2 == 1 ? max(0,col*2-1) : col*2
                                 panel(first)
@@ -59,6 +60,7 @@ struct Desktop:View {
                 }
             }
         }
+        .disabled(w.busy)
         .navigationTitle("Phinder")
         .toolbar {
             if !w.reviewing {
@@ -73,8 +75,9 @@ struct Desktop:View {
                 Button("快速查看",systemImage:"eye"){ w.preview() }.keyboardShortcut(.space,modifiers:[])
                 Button("新建文件夹",systemImage:"folder.badge.plus"){ ask(true) }.keyboardShortcut("n",modifiers:[.command,.shift])
             }
+            Button("视频压缩与合并",systemImage:"film.stack"){exportURLs=w.pick.filter(\.video).map(\.url)}.disabled(!w.pick.contains(where:{$0.video})).help("视频压缩与合并")
             Button("按拍摄时间命名",systemImage:"calendar.badge.clock"){w.stamp()}.disabled(!w.pick.contains(where:{$0.video})).help("按拍摄时间命名")
-            Button("移入废纸篓",systemImage:"trash"){w.perform(.trash)}.disabled(w.pick.isEmpty).keyboardShortcut(.delete)
+            Button("移入废纸篓",systemImage:"trash"){w.perform(.trash)}.disabled(w.pick.isEmpty || w.busy).keyboardShortcut(.delete)
             Button("撤销",systemImage:"arrow.uturn.backward"){ w.undo() }.disabled(w.changes.isEmpty).keyboardShortcut("z")
             if w.busy { ProgressView().controlSize(.small) }
         }
@@ -89,11 +92,12 @@ struct Desktop:View {
                 }.opacity(0).frame(width:0,height:0).clipped()
             }
         }
+        .sheet(isPresented:Binding(get:{!exportURLs.isEmpty},set:{if !$0 {exportURLs=[]}})){Export(w:w,urls:exportURLs)}
         .quickLookPreview($w.quick)
         .alert(prompt,isPresented:Binding(get:{!prompt.isEmpty},set:{if !$0 {prompt=""}})) {
             TextField("名称",text:$name)
             Button("取消",role:.cancel){}
-            Button("好"){w.perform(prompt=="重命名" ? .rename(name) : .mkdir(name))}
+            Button("好"){w.perform(creating ? .mkdir(name) : .rename(name))}
         }
         .alert("操作提示",isPresented:Binding(get:{!w.message.isEmpty},set:{if !$0 {w.message=""}})) { Button("好"){} } message:{Text(w.message)}
         .onAppear {
@@ -106,7 +110,7 @@ struct Desktop:View {
     func place(_ url:URL,_ icon:String)->some View {
         Button { w.pane.open(url) } label:{ Label(Files.fm.displayName(atPath:url.path),systemImage:icon) }.buttonStyle(.plain)
     }
-    func ask(_ create:Bool) { name = create ? "新建文件夹" : w.pick.first?.name ?? ""; prompt = create ? "新建文件夹" : "重命名" }
+    func ask(_ create:Bool) { creating=create; name = create ? "新建文件夹" : w.pick.first?.name ?? ""; prompt = create ? "新建文件夹" : "重命名" }
     func panel(_ i:Int)->some View {
         Browser(p:w.panes[i],w:w,index:i,rename:{ask(false)})
     }

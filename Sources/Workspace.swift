@@ -4,20 +4,23 @@ import AVFoundation
 @MainActor @Observable final class Pane: Identifiable {
     var dir: URL
     var back = [URL](); var forward = [URL]()
-    var items = [Item]()
+    var items = [Item]() { didSet { rebuild() } }
     var selected = Set<URL>()
-    var filter = 0; var sort = 0
+    var filter = 0 { didSet { rebuild() } }
+    var sort = 0 { didSet { rebuild() } }
     var grid = true; var loading = false
     var width = 116.0
-    var query = ""; var error = ""
+    var query = "" { didSet { rebuild() } }
+    var error = ""
     var generation = UUID()
     init(_ url:URL) { dir = url }
-    var visible:[Item] {
+    private(set) var visible = [Item]()
+    private func rebuild() {
         let subset = items.filter { item in
             (query.isEmpty || item.name.localizedCaseInsensitiveContains(query)) &&
             (filter == 0 || (filter == 1 ? item.photo : item.video))
         }
-        return subset.sorted { a,b in
+        visible = subset.sorted { a,b in
             if a.folder != b.folder { return a.folder }
             if sort == 1 && a.date != b.date { return a.date > b.date }
             if sort == 2 && a.size != b.size { return a.size > b.size }
@@ -124,6 +127,7 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
             }.value
             if !result.0.isEmpty {
                 changes.append(result.0)
+                if remaining.isEmpty && result.1.isEmpty && result.0.first?.original != nil { p.selected = [] }
                 if let index, !remaining.isEmpty, result.1.isEmpty, result.0.first?.original != nil {
                     p.selected = [remaining[min(index,remaining.count-1)].url]
                 }
