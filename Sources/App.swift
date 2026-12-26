@@ -65,20 +65,29 @@ struct Desktop:View {
         .toolbar {
             if !w.reviewing {
                 Button("打开文件夹",systemImage:"folder"){ if let url = w.choose(){ w.pane.open(url) } }.keyboardShortcut("o")
+                    .help("打开文件夹（⌘O）\n选择一个文件夹，在当前面板中打开。")
                 Menu {
                     ForEach(1...6,id:\.self) { n in
                         Button("\(n) 个面板") { w.active = min(w.active,n-1); w.count = n; panels = n }
                             .keyboardShortcut(KeyEquivalent(Character(String(n))))
                     }
                 } label:{ Label("\(w.count) 面板",systemImage:"rectangle.split.3x1") }
+                    .help("切换布局（⌘1–⌘6）\n在当前窗口中并排查看 1 至 6 个文件夹。")
                 Button("选片",systemImage:"rectangle.on.rectangle.angled"){ w.review() }.disabled(w.media.isEmpty)
+                    .help("选片\n大图浏览照片和视频，可逐项筛选或移动到归档文件夹。")
                 Button("快速查看",systemImage:"eye"){ w.preview() }.keyboardShortcut(.space,modifiers:[])
+                    .help("快速查看（空格）\n使用系统快速查看预览选中的文件。")
                 Button("新建文件夹",systemImage:"folder.badge.plus"){ ask(true) }.keyboardShortcut("n",modifiers:[.command,.shift])
+                    .help("新建文件夹（⇧⌘N）\n在当前目录中创建并命名一个文件夹。")
             }
-            Button("视频压缩与合并",systemImage:"film.stack"){exportURLs=w.pick.filter(\.video).map(\.url)}.disabled(!w.pick.contains(where:{$0.video})).help("视频压缩与合并")
-            Button("按拍摄时间命名",systemImage:"calendar.badge.clock"){w.stamp()}.disabled(!w.pick.contains(where:{$0.video})).help("按拍摄时间命名")
+            Button("视频压缩与合并",systemImage:"film.stack"){exportURLs=w.pick.filter(\.video).map(\.url)}.disabled(!w.pick.contains(where:{$0.video}))
+                .help("视频压缩与合并\n选中视频后，选择画质逐段压缩，或调整顺序后合并。")
+            Button("按拍摄时间命名",systemImage:"calendar.badge.clock"){w.stamp()}.disabled(!w.pick.contains(where:{$0.video}))
+                .help("按拍摄时间命名\n直接按拍摄时间重命名选中的视频，缺失时使用文件创建时间。")
             Button("移入废纸篓",systemImage:"trash"){w.perform(.trash)}.disabled(w.pick.isEmpty || w.busy).keyboardShortcut(.delete)
+                .help("移入废纸篓（⌘Delete）\n将选中的项目移到废纸篓，可按 ⌘Z 撤销。")
             Button("撤销",systemImage:"arrow.uturn.backward"){ w.undo() }.disabled(w.changes.isEmpty).keyboardShortcut("z")
+                .help("撤销（⌘Z）\n撤销当前窗口中上一次可恢复的文件操作。")
             if w.busy { ProgressView().controlSize(.small) }
         }
         .background {
