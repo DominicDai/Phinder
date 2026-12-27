@@ -18,7 +18,7 @@ struct Review:View {
                 }.padding()
                 Group {
                     if let item = w.current {
-                        if item.video { VideoPlayer(player:player) }
+                        if item.video { PlaybackView(player:player) }
                         else { PhotoView(item:item) { w.preview() }.id(item) }
                     } else {Text(L("Review Complete"))}
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)

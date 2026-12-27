@@ -200,3 +200,6 @@
 "Single pass · Estimated from duration and audio + video rates. Invalid items are skipped." = "单遍编码 · 根据时长和音视频码率估算大小，跳过不符合条件的项目。";
 "Single pass · Quality varies by preset. File size depends on scene complexity." = "单遍编码 · 档位控制质量，实际体积取决于画面复杂程度。";
 "%d ready of %d" = "可处理 %d 项，共 %d 项";
+"Single pass · Higher CQ favors detail and generally produces larger files." = "单遍编码 · CQ 越高，通常保留更多细节，文件也越大。";
+"Source video" = "原视频";
+"Encoded preview" = "压缩预览";

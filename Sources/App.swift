@@ -348,10 +348,13 @@ struct Browser:View {
 
     @ViewBuilder func cell(_ item:Item)->some View {
         if w.active == index && w.renameURL == item.url {
-            VStack(spacing:4) {
-                if p.grid { Thumbnail(item:item).frame(width:p.width*0.86,height:p.width*0.65) }
-                RenameField(item:item,w:w)
-            }.padding(5)
+            let layout = p.grid ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+            layout {
+                Thumbnail(item:item).frame(width:p.grid ? p.width*0.86:24,height:p.grid ? p.width*0.65:24)
+                Text(item.name).lineLimit(1).font(.callout).hidden()
+                    .frame(maxWidth:.infinity)
+                    .overlay { RenameField(item:item,w:w).frame(height:20) }
+            }.padding(5).frame(maxWidth:.infinity)
         } else {
             fileCell(item)
         }

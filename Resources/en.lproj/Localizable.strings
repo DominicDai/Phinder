@@ -200,3 +200,6 @@
 "Single pass · Estimated from duration and audio + video rates. Invalid items are skipped." = "Single pass · Estimated from duration and audio + video rates. Invalid items are skipped.";
 "Single pass · Quality varies by preset. File size depends on scene complexity." = "Single pass · Quality varies by preset. File size depends on scene complexity.";
 "%d ready of %d" = "%d ready of %d";
+"Single pass · Higher CQ favors detail and generally produces larger files." = "Single pass · Higher CQ favors detail and generally produces larger files.";
+"Source video" = "Source video";
+"Encoded preview" = "Encoded preview";

@@ -1,6 +1,32 @@
 import AVFoundation
+import AVKit
+import SwiftUI
 
 @main struct VideoChecks {
+    @MainActor static func checkComparison(_ source:URL, _ output:URL) async throws {
+        _ = NSApplication.shared
+        let players = [AVPlayer(url:source), AVPlayer(url:output)]
+        let window = NSWindow(contentRect:NSRect(x:0,y:0,width:720,height:240),styleMask:[.titled],backing:.buffered,defer:false)
+        let host = NSHostingView(rootView:HStack {
+            PlaybackView(player:players[0])
+            PlaybackView(player:players[1])
+        }.frame(width:720,height:240))
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        func views(_ node:NSView) -> [AVPlayerView] {
+            if let view = node as? AVPlayerView { return [view] }
+            return node.subviews.flatMap { views($0) }
+        }
+        for _ in 0..<150 {
+            if views(host).count == 2 && players.allSatisfy({ $0.currentItem?.status == .readyToPlay }) { break }
+            try await Task.sleep(for:.milliseconds(30))
+        }
+        precondition(views(host).count == 2 && players.allSatisfy({ $0.currentItem?.status == .readyToPlay }))
+        players.forEach { $0.replaceCurrentItem(with:nil) }
+        window.contentView = nil
+        print("PASS dual AVPlayerView comparison after encoding")
+    }
+
     static func main() async throws {
         let root = Files.fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try Files.fm.createDirectory(at:root,withIntermediateDirectories:true)
@@ -61,6 +87,11 @@ import AVFoundation
         let reduced = try await Clip(abr.output)
         precondition(abs(reduced.fps-24)<0.1 && reduced.size == sourceClip.size && reduced.audio == nil)
         print("PASS ABR size estimate, rate guard and 24 FPS")
+        let custom = try await Encoder.run([url],quality:1,cap:25,cq:0.64,allowSoftware:fallback){_ in}
+        defer { try? Files.fm.removeItem(at:custom.output) }
+        let cqClip = try await Clip(custom.output)
+        precondition(abs(cqClip.fps-25)<0.1)
+        try await checkComparison(url,custom.output)
         for bitrate in [128000,320000] {
             let sound = root.appendingPathComponent("tone-\(bitrate).m4a")
             do {

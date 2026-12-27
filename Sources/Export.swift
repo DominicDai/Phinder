@@ -1,6 +1,18 @@
 import SwiftUI
 import AVKit
 
+private struct OutputOptions {
+    var preset:Int
+    var cap = 0
+    var cq:Double?
+    var text:String?
+    var value:Double { cq ?? VideoPlan.qualities[preset] }
+    func rate(_ plan:VideoPlan) -> Double {
+        guard let text else { return plan.suggested }
+        return Double(text.replacingOccurrences(of:",",with:".")) ?? 0
+    }
+}
+
 struct Export:View {
     let w:Workspace
     @State var urls:[URL]
@@ -20,90 +32,106 @@ struct Export:View {
 
     @State private var allowSoftware = false
     @State private var abr = false
-    @State private var cap = 0
     @State private var clips = [URL:Clip]()
     @State private var failures = [URL:String]()
-    @State private var edits = [[URL]:String]()
-    @State private var targets = [[URL]:Double]()
+    // nil identifies the combined output, independent of clip order.
+    @State private var options = [URL?:OutputOptions]()
 
     private var groups:[[URL]] { merged ? [urls] : urls.map { [$0] } }
+    private func settings(_ group:[URL]) -> Binding<OutputOptions> {
+        let key = merged ? nil : group.first
+        return Binding(get:{ options[key] ?? OutputOptions(preset:quality) },
+                       set:{ options[key] = $0 })
+    }
+
     private func plan(_ group:[URL]) throws -> VideoPlan {
         let items = group.compactMap { clips[$0] }
         guard items.count == group.count else {
             throw Problem(group.compactMap { failures[$0] }.first ?? L("Reading metadata…"))
         }
-        return try VideoPlan(items,quality:quality,cap:cap)
+        let config = settings(group).wrappedValue
+        return try VideoPlan(items,quality:config.preset,cap:config.cap)
     }
-    private func rate(_ group:[URL], _ p:VideoPlan) -> Double {
-        guard let text = edits[group] else { return p.suggested }
-        return Double(text.replacingOccurrences(of:",",with:".")) ?? 0
-    }
+
     private var ready:[[URL]] {
         groups.filter { group in
             guard let p = try? plan(group) else { return false }
-            return !abr || p.estimate(rate(group,p)) != nil
+            return !abr || p.estimate(settings(group).wrappedValue.rate(p)) != nil
         }
     }
+
     private var controls:some View {
-        Grid(alignment:.leading,horizontalSpacing:16,verticalSpacing:10) {
-            GridRow {
-                Text(L("Mode"))
+        HStack(spacing:20) {
+            VStack(alignment:.leading) {
+                Text(L("Mode")).font(.headline)
                 Picker("",selection:$merged) {
                     Text(L("Compress Individually")).tag(false)
                     Text(L("Merge and Compress")).tag(true)
                 }.labelsHidden().pickerStyle(.segmented)
             }
-            GridRow {
-                Text(L("Rate control"))
+            VStack(alignment:.leading) {
+                Text(L("Rate control")).font(.headline)
                 Picker("",selection:$abr) {
                     Text(L("Fixed quality")).tag(false)
                     Text(L("Average bitrate")).tag(true)
                 }.labelsHidden().pickerStyle(.segmented)
             }
-            GridRow {
-                Text(L("Quality"))
-                Picker("",selection:$quality){
-                    ForEach(CompressionQuality.allCases,id:\.self) { Text($0.title).tag($0.rawValue) }
-                }.labelsHidden().pickerStyle(.segmented)
-            }
-            GridRow {
-                Text(L("FPS limit"))
-                Picker("",selection:$cap) {
-                    Text(L("Original FPS")).tag(0)
-                    ForEach([24,25,30,50,60],id:\.self) { Text(String($0)).tag($0) }
-                }.labelsHidden().pickerStyle(.segmented)
-            }
         }
     }
-    private func details(_ group:[URL]) -> AnyView {
-        do {
-            let p = try plan(group)
-            let target = rate(group,p)
+
+    @ViewBuilder private func details(_ group:[URL]) -> some View {
+        let config = settings(group)
+        switch Result(catching:{ try plan(group) }) {
+        case .failure(let error):
+            Text(error.localizedDescription).foregroundStyle(.orange)
+        case .success(let p):
             let source = p.sourceMbps > 0 ? String(format:"%.3f Mbps",p.sourceMbps) : "—"
-            let fps = String(format:"%.2f → %.2f FPS",Double(clips[group[0]]!.fps),p.fps)
-            return AnyView(VStack(alignment:.leading,spacing:4) {
-                Text(source + " · " + fps + " · " + LF("Audio %.0f kbps",p.audioBps/1000)).foregroundStyle(.secondary)
-                if abr {
-                    HStack {
-                        Text(L("Target"))
-                        TextField("",text:Binding(get:{ edits[group] ?? String(format:"%.3g",p.suggested) },set:{ edits[group]=$0 }))
-                            .textFieldStyle(.roundedBorder).frame(width:78)
+            let fps = Double(group.first.flatMap { clips[$0]?.fps } ?? 0)
+            let target = config.wrappedValue.rate(p)
+            VStack(alignment:.leading,spacing:8) {
+                Text(source + String(format:"   ·   %.2f → %.2f FPS   ·   ",fps,p.fps) + LF("Audio %.0f kbps",p.audioBps/1000))
+                    .foregroundStyle(.secondary).monospacedDigit()
+                HStack(spacing:12) {
+                    Picker(L("FPS limit"),selection:config.cap) {
+                        Text(L("Original FPS")).tag(0)
+                        ForEach([24,25,30,50,60],id:\.self) { n in
+                            Text("\(n) FPS").tag(n).disabled(Double(n) >= fps)
+                        }
+                    }.labelsHidden().frame(width:130)
+                    Picker(L("Quality"),selection:Binding(get:{ config.wrappedValue.preset },set:{
+                        config.wrappedValue.preset = $0
+                        config.wrappedValue.cq = nil
+                    })) {
+                        ForEach(CompressionQuality.allCases,id:\.self) { Text($0.title).tag($0.rawValue) }
+                    }.labelsHidden().frame(width:148)
+                    Divider().frame(height:18)
+                    if abr {
+                        TextField("",text:Binding(get:{ config.wrappedValue.text ?? String(format:"%.3g",p.suggested) },set:{ config.wrappedValue.text=$0 }))
+                            .textFieldStyle(.roundedBorder).frame(width:74).accessibilityLabel(L("Target"))
                         Text("Mbps")
-                        Button(L("Suggested")){ edits[group]=nil }.disabled(edits[group] == nil)
-                        if let n = p.estimate(target) { Text("≈ " + bytes(n)) }
+                        if let n = p.estimate(target) { Text("≈ " + bytes(n)).foregroundStyle(.secondary) }
+                    } else {
+                        Text(String(format:"CQ %.2f",config.wrappedValue.value)).monospacedDigit()
+                        Slider(value:Binding(get:{ config.wrappedValue.value },set:{ config.wrappedValue.cq=$0 }),in:0...1,step:0.01)
+                            .accessibilityLabel(L("Fixed quality"))
                     }
-                    if p.estimate(target) == nil {
-                        Text(L("Enter a positive rate below the source video rate. Re-encoding may increase size and reduce quality.")).foregroundStyle(.orange)
-                    }
+                    Spacer(minLength:0)
+                    Button {
+                        if abr { config.wrappedValue.text=nil } else { config.wrappedValue.cq=nil }
+                    } label:{ Image(systemName:"arrow.counterclockwise") }
+                    .buttonStyle(.borderless).help(L("Suggested"))
                 }
-            }.font(.callout))
-        } catch { return AnyView(Text(error.localizedDescription).foregroundStyle(.orange)) }
+                if abr && p.estimate(target) == nil {
+                    Text(L("Enter a positive rate below the source video rate. Re-encoding may increase size and reduce quality.")).foregroundStyle(.orange)
+                }
+            }.font(.callout)
+        }
     }
 
     var body:some View {
-        VStack(alignment:.leading,spacing:16) {
+        VStack(alignment:.leading,spacing:12) {
             HStack {
-                Text(L("Video Workshop")).font(.title2.bold())
+                Label(L("Video Workshop"),systemImage:"film.stack").font(.title2.bold()).foregroundStyle(.primary)
                 Spacer()
                 Text(L("HEVC · Original resolution")).foregroundStyle(.secondary)
             }
@@ -116,32 +144,26 @@ struct Export:View {
                 Button(L("Cancel Task")){ job?.cancel() }
             } else {
                 controls
-                Toggle(L("Allow software encoding if hardware is unavailable (slower)"),isOn:$allowSoftware)
                 let eligible = ready
-                Text(abr ? L("Single pass · Estimated from duration and audio + video rates. Invalid items are skipped.") : L("Single pass · Quality varies by preset. File size depends on scene complexity."))
+                Text(abr ? L("Single pass · Estimated from duration and audio + video rates. Invalid items are skipped.") : L("Single pass · Higher CQ favors detail and generally produces larger files."))
                     .foregroundStyle(.secondary)
-                if merged && !urls.isEmpty { details(urls) }
+                if merged && !urls.isEmpty { details(urls).padding(12).background(.background,in:RoundedRectangle(cornerRadius:10)) }
                 List {
                     ForEach(urls,id:\.self) { url in
                         VStack(alignment:.leading) {
-                            Label(url.lastPathComponent,systemImage:"film").lineLimit(1)
+                            Label(url.lastPathComponent,systemImage:"film").font(.headline).lineLimit(1).truncationMode(.middle)
                             if !merged { details([url]) }
-                        }.padding(.vertical,4)
+                        }.padding(.vertical,8)
                     }.onMove{urls.move(fromOffsets:$0,toOffset:$1)}
-                }.frame(height:170)
-                Text(L("Drag to reorder. Review each output before confirming. HDR requires Save As and may lose dynamic metadata.")).foregroundStyle(.secondary)
+                }.listStyle(.inset).frame(height:merged ? 130 : 248).clipShape(RoundedRectangle(cornerRadius:10))
+                Toggle(L("Allow software encoding if hardware is unavailable (slower)"),isOn:$allowSoftware)
+                Text(L("Drag to reorder. Review each output before confirming. HDR requires Save As and may lose dynamic metadata.")).font(.caption).foregroundStyle(.secondary)
                 HStack {
                     Button(L("Close")){dismiss()}
                     Spacer()
                     Text(LF("%d ready of %d",eligible.count,groups.count))
                     Button(L("Start")) {
                         pending = eligible
-                        targets.removeAll()
-                        if abr {
-                            for group in pending {
-                                if let p = try? plan(group) { targets[group] = rate(group,p) }
-                            }
-                        }
                         start()
                     }
                         .disabled(eligible.isEmpty || urls.contains { clips[$0] == nil && failures[$0] == nil } || (merged && urls.count<2)).buttonStyle(.borderedProminent)
@@ -168,8 +190,10 @@ struct Export:View {
     func comparison(_ r:Render)->some View {
         VStack(alignment:.leading) {
             HStack {
-                if !merged {VideoPlayer(player:original)}
-                VideoPlayer(player:output)
+                if !merged {
+                    VStack { Text(L("Source video")); PlaybackView(player:original) }
+                }
+                VStack { Text(L("Encoded preview")); PlaybackView(player:output) }
             }.frame(height:260)
             HStack {
                 Button(L("Play in Sync")){original.play();output.play()}
@@ -205,7 +229,9 @@ struct Export:View {
         message="";progress=0;position=0
         job = Task {
             do {
-                let rendered = try await Encoder.run(group,quality:quality,cap:cap,mbps:targets[group],allowSoftware:allowSoftware){value in Task { @MainActor in progress=value }}
+                let config = settings(group).wrappedValue
+                let target = abr ? config.rate(try plan(group)) : nil
+                let rendered = try await Encoder.run(group,quality:config.preset,cap:config.cap,cq:config.value,mbps:target,allowSoftware:allowSoftware){value in Task { @MainActor in progress=value }}
                 result=rendered
                 output.replaceCurrentItem(with:AVPlayerItem(url:rendered.output))
                 if !merged { original.replaceCurrentItem(with:AVPlayerItem(url:group[0]));original.isMuted=true }
@@ -246,6 +272,7 @@ struct Export:View {
     }
     func next(){
         original.pause();output.pause()
+        original.replaceCurrentItem(with:nil);output.replaceCurrentItem(with:nil)
         if let result { try? Files.fm.removeItem(at:result.output) }
         result=nil
         pending.removeFirst()

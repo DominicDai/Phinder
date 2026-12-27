@@ -54,7 +54,7 @@ struct Render {
 }
 
 enum Encoder {
-    static func run(_ urls:[URL],quality:Int,cap:Int = 0,mbps:Double? = nil,allowSoftware:Bool = false,progress:@escaping @Sendable (Double)->Void) async throws -> Render {
+    static func run(_ urls:[URL],quality:Int,cap:Int = 0,cq:Double? = nil,mbps:Double? = nil,allowSoftware:Bool = false,progress:@escaping @Sendable (Double)->Void) async throws -> Render {
         let dates = try urls.map { url in
             guard let date = try url.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate else {throw Problem(L("Cannot verify the original modification date."))}
             return date
@@ -104,7 +104,11 @@ enum Encoder {
         writer.metadata = (try? await first.asset.load(.metadata)) ?? []
         var compression:[String:Any] = [AVVideoProfileLevelKey:first.hdr ? kVTProfileLevel_HEVC_Main10_AutoLevel : kVTProfileLevel_HEVC_Main_AutoLevel]
         if let mbps { compression[AVVideoAverageBitRateKey] = Int(mbps * 1e6) }
-        else { compression[AVVideoQualityKey] = [0.32,0.57,0.82][quality] }
+        else {
+            let value = cq ?? VideoPlan.qualities[quality]
+            guard (0...1).contains(value) else { throw Problem(L("Fixed quality")) }
+            compression[AVVideoQualityKey] = value
+        }
         var settings:[String:Any] = [
             AVVideoCodecKey:AVVideoCodecType.hevc,AVVideoWidthKey:Int(size.width),AVVideoHeightKey:Int(size.height),
             AVVideoCompressionPropertiesKey:compression,
@@ -164,6 +168,7 @@ enum Encoder {
 }
 
 struct VideoPlan {
+    static let qualities = [0.32,0.57,0.82]
     let fps, sourceMbps, seconds, audioBps, suggested:Double
     init(_ clips:[Clip], quality:Int, cap:Int) throws {
         guard let first = clips.first, clips.allSatisfy({ $0.fps.isFinite && $0.fps > 0 && $0.duration.seconds.isFinite && $0.duration.seconds > 0 }) else { throw Problem(L("Missing duration or frame rate.")) }
