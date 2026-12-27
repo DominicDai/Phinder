@@ -40,7 +40,7 @@ enum BrowserFocus: Hashable {
 struct Desktop:View {
     @FocusState private var focus: BrowserFocus?
     @State private var searchOpen = false
-    private var editing: Bool { focus == .search || !prompt.isEmpty }
+    private var editing: Bool { w.renameURL != nil || focus == .search || !prompt.isEmpty }
     private func focusFiles() {
         focus = .files(ObjectIdentifier(w.pane))
         if w.pane.query.isEmpty { searchOpen = false }
@@ -59,9 +59,69 @@ struct Desktop:View {
     @SceneStorage("panels") private var panels = 1
     @AppStorage("favorites") private var favorites = ""
     @State private var prompt = ""; @State private var name = ""
-    @State private var creating = false
+    @State private var cloud = [URL]()
     var body:some View {
         @Bindable var w = w
+        content
+        .disabled(w.busy)
+        .navigationTitle("Phinder")
+        .task { cloud = await Task.detached(priority:.utility) { Files.cloudFolders() }.value }
+        .toolbar { tools }
+        .background {
+            if !w.reviewing && !editing {
+                HStack {
+                    Button(L("Copy")){w.copy(false)}.keyboardShortcut("c")
+                    Button(L("Cut")){w.copy(true)}.keyboardShortcut("x")
+                    Button(L("Paste")){w.paste()}.keyboardShortcut("v")
+                    Button(L("Select All")){w.pane.selected = Set(w.pane.visible.map(\.url))}.keyboardShortcut("a")
+                    Button(L("Refresh")){w.pane.refresh()}.keyboardShortcut("r")
+                }.opacity(0).frame(width:0,height:0).clipped()
+            }
+        }
+        .sheet(isPresented:Binding(get:{!exportURLs.isEmpty},set:{if !$0 {exportURLs=[]}})){Export(w:w,urls:exportURLs,quality:defaultQuality.rawValue)}
+        .quickLookPreview($w.quick, in: w.quick == nil ? [] : w.pane.visible.map(\.url))
+        .onChange(of:w.quick) { _, url in
+            if let url {
+                if !w.pane.selected.contains(url) { w.pane.selected = [url] }
+            } else if !w.reviewing { focusFiles() }
+        }
+        .onChange(of:ObjectIdentifier(w.pane)) { _, _ in
+            w.renameURL=nil
+            searchOpen = !w.pane.query.isEmpty
+            focusFiles()
+        }
+        .onChange(of:w.pane.dir) { w.renameURL=nil; if !w.reviewing { focusFiles() } }
+        .onChange(of:w.reviewing) { if !w.reviewing { focusFiles() } }
+        .onChange(of:prompt) { if prompt.isEmpty { focusFiles() } }
+        .alert(prompt,isPresented:Binding(get:{!prompt.isEmpty},set:{if !$0 {prompt=""}})) {
+            TextField(L("Name"),text:$name)
+            Button(L("Cancel"),role:.cancel){}
+            Button(L("OK")){w.perform(.mkdir(name))}
+        }
+        .alert(L("Notice"),isPresented:Binding(get:{!w.message.isEmpty},set:{if !$0 {w.message=""}})) { Button(L("OK")){} } message:{Text(w.message)}
+        .onAppear {
+            guard !restored else { return }
+            restored = true
+            defer { w.panes.prefix(w.count).forEach { $0.loadIfNeeded() }; focusFiles() }
+            if let savedLayout, let layout = try? JSONDecoder().decode(Layout.self, from: savedLayout) {
+                w.restore(layout)
+                return
+            }
+            w.count = min(6, max(1, panels))
+            for (p,path) in zip(w.panes,paths.components(separatedBy:"\n")) where !path.isEmpty { p.dir = URL(fileURLWithPath:path) }
+        }
+        .onChange(of: w.layout) { _, layout in
+            if restored { savedLayout = try? JSONEncoder().encode(layout) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for:.changedFiles)) { notification in
+            Task { await w.refreshAffected(notification) }
+        }
+        .onChange(of: w.count) { old, new in
+            if new < old { w.panes[new..<old].forEach { $0.releaseListing() } }
+            if new > old { w.panes[old..<new].forEach { $0.loadIfNeeded() } }
+        }
+    }
+    private var content: some View {
         Group {
             if w.reviewing { Review(w:w) }
             else {
@@ -71,6 +131,11 @@ struct Desktop:View {
                             ForEach(["","Desktop","Downloads","Documents","Pictures","Movies"],id:\.self) { key in
                                 let dir = Files.sidebarDirectory(key)
                                 place(dir,["":"house","Desktop":"desktopcomputer","Downloads":"arrow.down.circle","Documents":"doc","Pictures":"photo","Movies":"film"][key]!, title: L(key.isEmpty ? "Home" : key))
+                            }
+                        }
+                        if !cloud.isEmpty {
+                            Section(L("Cloud Storage")) {
+                                ForEach(cloud,id: \.self) { place($0,"cloud") }
                             }
                         }
                         Section(L("Favorites")) {
@@ -105,9 +170,8 @@ struct Desktop:View {
                 }
             }
         }
-        .disabled(w.busy)
-        .navigationTitle("Phinder")
-        .toolbar {
+    }
+    @ViewBuilder private var tools: some View {
             if !w.reviewing {
                 Button(L("Open Folder"),systemImage:"folder"){ if let url = w.choose(){ w.pane.open(url) } }.keyboardShortcut("o")
                     .help(L("Open Folder (⌘O)\nChoose a folder for this pane."))
@@ -116,13 +180,16 @@ struct Desktop:View {
                         Button(n == 1 ? L("1 Pane") : LF("%d Panes",n)) { w.active = min(w.active,n-1); w.count = n; panels = n }
                             .keyboardShortcut(KeyEquivalent(Character(String(n))))
                     }
-                } label:{ Label(w.count == 1 ? L("1 Pane") : LF("%d Panes",w.count),systemImage:"rectangle.split.3x1") }
+                } label: {
+                    LayoutSymbol(count:w.count).stroke(lineWidth:1.5).frame(width:19,height:14)
+                        .accessibilityLabel(w.count == 1 ? L("1 Pane") : LF("%d Panes",w.count))
+                }
                     .help(L("Layout (⌘1–⌘6)\nShow one to six folders in this window."))
                 Button(L("Review"),systemImage:"rectangle.on.rectangle.angled"){ w.review() }.disabled(w.media.isEmpty)
                     .help(L("Review\nBrowse photos and videos at full size and move picks to an archive folder."))
                 Button(L("Quick Look"),systemImage:"eye"){ focusFiles(); w.preview() }.disabled(w.pick.isEmpty)
                     .help(L("Quick Look (Space)\nPreview selected files."))
-                Button(L("New Folder"),systemImage:"folder.badge.plus"){ ask(true) }.keyboardShortcut("n",modifiers:[.command,.shift])
+                Button(L("New Folder"),systemImage:"folder.badge.plus"){ name=L("New Folder"); prompt=name }.keyboardShortcut("n",modifiers:[.command,.shift])
                     .help(L("New Folder (⇧⌘N)\nCreate and name a folder here."))
             }
             Button(L("Compress or Merge Videos"),systemImage:"film.stack"){exportURLs=w.pick.filter(\.video).map(\.url)}.disabled(!w.pick.contains(where:{$0.video}))
@@ -140,72 +207,12 @@ struct Desktop:View {
                     focus = .search
                 }.keyboardShortcut("f").help(L("Search This Folder (⌘F)"))
                 if searchOpen {
-                    HStack(spacing:4) {
-                        TextField(L("Search This Folder"), text:Binding(get:{w.pane.query},set:{w.pane.query=$0}))
-                            .textFieldStyle(.roundedBorder).frame(width:165)
-                            .focused($focus,equals:.search)
-                            .onAppear { focus = .search }
-                            .onSubmit { focusFiles() }
-                            .onExitCommand { closeSearch() }
-                        Button(L("Close Search"),systemImage:"xmark.circle.fill") { closeSearch() }
-                            .buttonStyle(.plain).labelStyle(.iconOnly).help(L("Clear and Close Search (Esc)"))
-                    }
+                    FolderSearch(text:Binding(get:{w.pane.query},set:{w.pane.query=$0}),
+                                 focus:$focus, submit:focusFiles, cancel:closeSearch)
+                        .frame(width:180).id(ObjectIdentifier(w.pane)).focused($focus,equals:.search)
                 }
             }
         }
-        .background {
-            if !w.reviewing && !editing {
-                HStack {
-                    Button(L("Copy")){w.copy(false)}.keyboardShortcut("c")
-                    Button(L("Cut")){w.copy(true)}.keyboardShortcut("x")
-                    Button(L("Paste")){w.paste()}.keyboardShortcut("v")
-                    Button(L("Select All")){w.pane.selected = Set(w.pane.visible.map(\.url))}.keyboardShortcut("a")
-                    Button(L("Refresh")){w.pane.refresh()}.keyboardShortcut("r")
-                }.opacity(0).frame(width:0,height:0).clipped()
-            }
-        }
-        .sheet(isPresented:Binding(get:{!exportURLs.isEmpty},set:{if !$0 {exportURLs=[]}})){Export(w:w,urls:exportURLs,quality:defaultQuality.rawValue)}
-        .quickLookPreview($w.quick, in: w.quick == nil ? [] : w.pane.visible.map(\.url))
-        .onChange(of:w.quick) { _, url in
-            if let url {
-                if !w.pane.selected.contains(url) { w.pane.selected = [url] }
-            } else if !w.reviewing { focusFiles() }
-        }
-        .onChange(of:ObjectIdentifier(w.pane)) { _, _ in
-            searchOpen = !w.pane.query.isEmpty
-            focusFiles()
-        }
-        .onChange(of:w.pane.dir) { if !w.reviewing { focusFiles() } }
-        .onChange(of:w.reviewing) { if !w.reviewing { focusFiles() } }
-        .onChange(of:prompt) { if prompt.isEmpty { focusFiles() } }
-        .alert(prompt,isPresented:Binding(get:{!prompt.isEmpty},set:{if !$0 {prompt=""}})) {
-            TextField(L("Name"),text:$name)
-            Button(L("Cancel"),role:.cancel){}
-            Button(L("OK")){w.perform(creating ? .mkdir(name) : .rename(name))}
-        }
-        .alert(L("Notice"),isPresented:Binding(get:{!w.message.isEmpty},set:{if !$0 {w.message=""}})) { Button(L("OK")){} } message:{Text(w.message)}
-        .onAppear {
-            guard !restored else { return }
-            restored = true
-            defer { w.panes.prefix(w.count).forEach { $0.loadIfNeeded() }; focusFiles() }
-            if let savedLayout, let layout = try? JSONDecoder().decode(Layout.self, from: savedLayout) {
-                w.restore(layout)
-                return
-            }
-            w.count = min(6, max(1, panels))
-            for (p,path) in zip(w.panes,paths.components(separatedBy:"\n")) where !path.isEmpty { p.dir = URL(fileURLWithPath:path) }
-        }
-        .onChange(of: w.layout) { _, layout in
-            if restored { savedLayout = try? JSONEncoder().encode(layout) }
-        }
-        .onReceive(NotificationCenter.default.publisher(for:.changedFiles)) { notification in
-            Task { await w.refreshAffected(notification) }
-        }
-        .onChange(of: w.count) { old, new in
-            if new < old { w.panes[new..<old].forEach { $0.releaseListing() } }
-            if new > old { w.panes[old..<new].forEach { $0.loadIfNeeded() } }
-        }
-    }
     private func sidebarLabel(_ title: String, _ icon: String) -> some View {
         Label(title, systemImage: icon)
             .lineLimit(1).truncationMode(.middle)
@@ -216,9 +223,8 @@ struct Desktop:View {
     func place(_ url:URL,_ icon:String, title: String? = nil)->some View {
         Button { w.pane.open(url); focusFiles() } label:{ sidebarLabel(title ?? Files.fm.displayName(atPath:url.path), icon) }.buttonStyle(.plain)
     }
-    func ask(_ create:Bool) { creating=create; name = create ? L("New Folder") : w.pick.first?.name ?? ""; prompt = create ? L("New Folder") : L("Rename") }
     func panel(_ i:Int)->some View {
-        Browser(p:w.panes[i],w:w,index:i,rename:{ask(false)},focus:$focus,
+        Browser(p:w.panes[i],w:w,index:i,focus:$focus,
                 activate:{ w.active=i; focusFiles() },closeSearch:closeSearch)
     }
 }
@@ -237,7 +243,7 @@ private struct DelayedProgress: View {
 
 struct Browser:View {
     @Bindable var p:Pane
-    let w:Workspace, index:Int, rename:()->Void
+    let w:Workspace, index:Int
     var focus: FocusState<BrowserFocus?>.Binding
     let activate: () -> Void
     let closeSearch: () -> Void
@@ -268,7 +274,7 @@ struct Browser:View {
         }.frame(minWidth:218,maxWidth:.infinity,minHeight:185,maxHeight:.infinity)
         .background(Color(nsColor:.textBackgroundColor))
         .overlay(Rectangle().stroke(Color.accentColor,lineWidth:over ? 5 : (w.active==index ? 2 : 0)).allowsHitTesting(false))
-        .simultaneousGesture(TapGesture().onEnded{activate()})
+        .simultaneousGesture(TapGesture().onEnded{ if w.renameURL == nil { activate() } })
         .dropDestination(for:FileDrag.self) { payload, _ in
             let urls = payload.flatMap(\.urls)
             guard !w.busy, !urls.isEmpty, urls.allSatisfy(\.isFileURL) else { return false }
@@ -289,14 +295,32 @@ struct Browser:View {
             }
             .focusable().focusEffectDisabled()
             .focused(focus,equals:.files(ObjectIdentifier(p)))
+            .onChange(of:p.selected) {
+                if w.active == index, let url = w.renameURL, !p.selected.contains(url) { w.renameURL = nil }
+            }
+            .onKeyPress(.return) {
+                guard w.active == index, p.selected.count == 1, let url = p.selected.first, w.renameURL == nil else { return .ignored }
+                reader.scrollTo(url)
+                w.renameURL = url
+                return .handled
+            }
+            .onChange(of:w.renameURL) { old, new in
+                if old != nil && new == nil && w.active == index { activate() }
+            }
+            .onChange(of:p.loading) {
+                if !p.loading, w.active == index, let url = w.revealURL {
+                    w.revealURL = nil
+                    if p.selected.contains(url) { reader.scrollTo(url) }
+                }
+            }
             .onKeyPress(.space) {
-                guard w.active == index, !p.selected.isEmpty else {return .ignored}
+                guard w.renameURL == nil, w.active == index, !p.selected.isEmpty else {return .ignored}
                 w.preview()
                 return .handled
             }
             .onKeyPress(.escape) {
                 guard w.active == index else {return .ignored}
-                if w.quick != nil { w.quick = nil } else { closeSearch() }
+                if w.renameURL != nil { w.renameURL = nil } else if w.quick != nil { w.quick = nil } else { closeSearch() }
                 return .handled
             }
             .onKeyPress(keys:[.leftArrow,.rightArrow,.upArrow,.downArrow]) { key in
@@ -306,7 +330,7 @@ struct Browser:View {
     }
 
     private func move(_ key: KeyPress, width: CGFloat, reader: ScrollViewProxy) -> KeyPress.Result {
-        guard w.active == index, key.modifiers.intersection([.command,.option,.control]).isEmpty else {return .ignored}
+        guard w.renameURL == nil, w.active == index, key.modifiers.intersection([.command,.option,.control]).isEmpty else {return .ignored}
         let columns = p.grid ? max(1,Int((width - 8.0)/(CGFloat(p.width) + 8.0))) : 1
         let delta = (key.key == .leftArrow || key.key == .rightArrow) ? 1 : columns
         let backwards = key.key == .leftArrow || key.key == .upArrow
@@ -317,7 +341,18 @@ struct Browser:View {
         return .handled
     }
 
-    func cell(_ item:Item)->some View {
+    @ViewBuilder func cell(_ item:Item)->some View {
+        if w.active == index && w.renameURL == item.url {
+            VStack(spacing:4) {
+                if p.grid { Thumbnail(item:item).frame(width:p.width*0.86,height:p.width*0.65) }
+                RenameField(item:item,w:w)
+            }.padding(5)
+        } else {
+            fileCell(item)
+        }
+    }
+
+    private func fileCell(_ item: Item) -> some View {
         let layout = p.grid ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
         return layout {
             Group {
@@ -329,7 +364,7 @@ struct Browser:View {
         }.padding(5).frame(maxWidth:.infinity)
         .background(p.selected.contains(item.url) ? Color.accentColor.opacity(0.23) : Color.clear,in:RoundedRectangle(cornerRadius:7))
         .contentShape(Rectangle())
-        .onTapGesture(count:2){ w.active=index; if item.folder{p.open(item.url)}else{ NSWorkspace.shared.open(item.url) } }
+        .onTapGesture(count:2){ w.active=index; if item.folder{p.open(item.url.resolvingSymlinksInPath())}else{ NSWorkspace.shared.open(item.url) } }
         .simultaneousGesture(TapGesture().onEnded {
             activate()
             p.select(item.url, modifiers:NSEvent.modifierFlags)
@@ -360,7 +395,7 @@ struct Browser:View {
                 }
             }
             Divider()
-            Button(L("Rename")){w.active=index;p.selected=[item.url];rename()}
+            Button(L("Rename")){activate();p.selected=[item.url];DispatchQueue.main.async { w.renameURL=item.url }}
             Button(L("Copy")){w.active=index;p.selected=Set(p.batch(for:item.url));w.copy(false)}
             Button(LF("Move to Trash (%d)",p.batch(for:item.url).count)){w.active=index;w.perform(.trash,p.batch(for:item.url))}
         }

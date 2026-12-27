@@ -30,6 +30,8 @@ for cpu in "$@"; do
     "$dir/photo"
     swiftc "${flags[@]}" Sources/Language.swift Sources/{Files,Workspace,Layout}.swift Tests/LayoutChecks.swift -o "$dir/layout"
     "$dir/layout"
+    swiftc "${flags[@]}" Sources/{Language,Files,Workspace,Layout}.swift Tests/InteractionChecks.swift -o "$dir/interactions"
+    "$dir/interactions"
     swiftc "${flags[@]}" Sources/Language.swift Sources/{Files,Thumbnail}.swift Tests/ThumbnailChecks.swift -o "$dir/thumbnail"
     "$dir/thumbnail"
 done

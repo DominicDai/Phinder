@@ -11,14 +11,16 @@ struct Item: Identifiable, Hashable {
     var id: URL { url }
     let name: String
     static func scan(_ dir: URL) throws -> [Item] {
-        let keys: Set<URLResourceKey> = [.isDirectoryKey,.isPackageKey,.contentModificationDateKey,.fileSizeKey]
+        let keys: Set<URLResourceKey> = [.isSymbolicLinkKey,.isDirectoryKey,.isPackageKey,.contentModificationDateKey,.fileSizeKey]
         var types: [String: (Bool, Bool)] = [:]
         let urls = try FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:Array(keys),options:.skipsHiddenFiles)
         return try urls.map { url in
             try Task.checkCancellation()
             let v = try? url.resourceValues(forKeys:keys)
             let ext = url.pathExtension.lowercased()
-            let folder = v?.isDirectory == true && v?.isPackage != true
+            let target = v?.isSymbolicLink == true
+                ? try? url.resolvingSymlinksInPath().resourceValues(forKeys:[.isDirectoryKey,.isPackageKey]) : v
+            let folder = target?.isDirectory == true && target?.isPackage != true
             let kind: (Bool, Bool)
             if folder {
                 kind = (false, false)
@@ -53,6 +55,13 @@ enum Files {
     static func sidebarDirectory(_ key: String, home: URL = fm.homeDirectoryForCurrentUser) -> URL {
         key.isEmpty ? home : home.appendingPathComponent(key, isDirectory: true)
     }
+    static func cloudFolders() -> [URL] {
+        let root = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/CloudStorage", isDirectory:true)
+        let entries = try? fm.contentsOfDirectory(at:root, includingPropertiesForKeys:[.isDirectoryKey], options:.skipsHiddenFiles)
+        return (entries ?? []).filter { (try? $0.resourceValues(forKeys:[.isDirectoryKey]).isDirectory) == true }
+            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+    }
+
     static func target(_ dir:URL, _ name:String) throws -> URL {
         guard !name.isEmpty, ![".",".."].contains(name), !name.contains("/"), !name.contains("\0") else { throw Problem(L("Invalid filename.")) }
         let url = dir.appendingPathComponent(name)

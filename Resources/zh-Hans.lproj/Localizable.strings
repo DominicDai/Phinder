@@ -182,3 +182,4 @@
 "Estimated savings: %@ (%d%%)" = "预计节省 %@（%d%%）";
 "“%@” already exists. Nothing was overwritten." = "已存在同名文件：%@，未覆盖。";
 "Clear search for “%@”" = "清除搜索「%@」";
+"Cloud Storage" = "云存储";

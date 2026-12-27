@@ -167,7 +167,9 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
     }
     static private(set) var busyCount = 0
     var quick:URL?
-    var cut = [URL]()
+    private static var cut: (board: NSPasteboard.Name, revision: Int, urls: [URL])?
+    var renameURL: URL?
+    var revealURL: URL?
     var pick: [Item] {
         let chosen = pane.selected
         if chosen.isEmpty { return [] }
@@ -191,16 +193,27 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
             pane.selected = [item.url]; reviewing = true; archive = false
         }
     }
-    func copy(_ cutting:Bool) {
+    func copy(_ cutting: Bool, board: NSPasteboard = .general) {
         let urls = pick.map(\.url)
-        cut = cutting ? urls : []
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.writeObjects(urls as [NSURL])
+        guard !urls.isEmpty else { return }
+        board.clearContents()
+        let written = board.writeObjects(urls as [NSURL])
+        Self.cut = cutting && written ? (board.name, board.changeCount, urls) : nil
     }
-    func paste() {
-        guard let urls = NSPasteboard.general.readObjects(forClasses:[NSURL.self]) as? [URL], !urls.isEmpty else { return }
-        perform(cut == urls ? .move(pane.dir) : .copy(pane.dir),urls)
-        cut = []
+    func paste(board: NSPasteboard = .general) {
+        guard !busy, let urls = board.readObjects(forClasses:[NSURL.self]) as? [URL],
+              !urls.isEmpty, urls.allSatisfy(\.isFileURL) else { return }
+        let moving = Self.cut.map { $0.board == board.name && $0.revision == board.changeCount && $0.urls == urls } ?? false
+        perform(moving ? .move(pane.dir) : .copy(pane.dir),urls)
+        Self.cut = nil
+    }
+    func rename(_ item: Item, to name: String) {
+        guard !busy, renameURL == item.url else { return }
+        if name == item.name { renameURL = nil; return }
+        do { _ = try Files.target(item.url.deletingLastPathComponent(), name) }
+        catch { message = error.localizedDescription; return }
+        renameURL = nil
+        perform(.rename(name), [item.url])
     }
     func perform(_ action:Action,_ input:[URL]? = nil) {
         guard !busy else { return }
@@ -240,8 +253,12 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
             }.value
             if !result.0.isEmpty {
                 changes.append(result.0)
-                if remaining.isEmpty && result.1.isEmpty && result.0.first?.original != nil { p.selected = [] }
-                if let index, !remaining.isEmpty, result.1.isEmpty, result.0.first?.original != nil {
+                if case .rename = action, let renamed = result.0.first?.current {
+                    p.selected = [renamed]
+                    p.anchor = renamed
+                    revealURL = renamed
+                } else if remaining.isEmpty && result.1.isEmpty && result.0.first?.original != nil { p.selected = [] }
+                else if let index, !remaining.isEmpty, result.1.isEmpty, result.0.first?.original != nil {
                     p.selected = [remaining[min(index,remaining.count-1)].url]
                 }
             }
@@ -313,9 +330,17 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
         guard !busy, var batch = changes.popLast() else { return }
         let attempted = batch
         while let last = batch.last {
-            do { try last.undo(); batch.removeLast(); if let url = last.original { pane.selected = [url] } }
+            do { try last.undo(); batch.removeLast() }
             catch { message = error.localizedDescription; changes.append(batch); break }
         }
-        finish(Array(attempted.dropFirst(batch.count)))
+        let restored = Array(attempted.dropFirst(batch.count))
+        let grouped = Dictionary(grouping: restored.compactMap(\.original)) { $0.deletingLastPathComponent().resolvingSymlinksInPath().path }
+        for panel in panes.prefix(count) {
+            if let urls = grouped[panel.dir.resolvingSymlinksInPath().path] {
+                panel.selected = Set(urls)
+                panel.anchor = urls.first
+            }
+        }
+        finish(restored)
     }
 }
