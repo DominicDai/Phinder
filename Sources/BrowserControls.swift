@@ -1,25 +1,5 @@
 import SwiftUI
 
-struct LayoutSymbol: Shape {
-    let count: Int
-    func path(in rect: CGRect) -> Path {
-        let columns = (count + 1) / 2
-        var path = Path(roundedRect: rect, cornerRadius: 2)
-        for col in 0..<columns {
-            let x = rect.minX + CGFloat(col) * rect.width / CGFloat(columns)
-            if col > 0 {
-                path.move(to: CGPoint(x:x,y:rect.minY))
-                path.addLine(to: CGPoint(x:x,y:rect.maxY))
-            }
-            if col > 0 || count.isMultiple(of: 2) {
-                path.move(to: CGPoint(x:x,y:rect.midY))
-                path.addLine(to: CGPoint(x:x+rect.width/CGFloat(columns),y:rect.midY))
-            }
-        }
-        return path
-    }
-}
-
 struct FolderSearch: NSViewRepresentable {
     @Binding var text: String
     let focus: FocusState<BrowserFocus?>.Binding

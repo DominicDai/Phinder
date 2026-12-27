@@ -181,8 +181,8 @@ struct Desktop:View {
                             .keyboardShortcut(KeyEquivalent(Character(String(n))))
                     }
                 } label: {
-                    LayoutSymbol(count:w.count).stroke(lineWidth:1.5).frame(width:19,height:14)
-                        .accessibilityLabel(w.count == 1 ? L("1 Pane") : LF("%d Panes",w.count))
+                    Label(w.count == 1 ? L("1 Pane") : LF("%d Panes",w.count),
+                          systemImage:"square.grid.2x2").labelStyle(.iconOnly)
                 }
                     .help(L("Layout (⌘1–⌘6)\nShow one to six folders in this window."))
                 Button(L("Review"),systemImage:"rectangle.on.rectangle.angled"){ w.review() }.disabled(w.media.isEmpty)

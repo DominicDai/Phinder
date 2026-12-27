@@ -55,10 +55,12 @@ enum Files {
     static func sidebarDirectory(_ key: String, home: URL = fm.homeDirectoryForCurrentUser) -> URL {
         key.isEmpty ? home : home.appendingPathComponent(key, isDirectory: true)
     }
-    static func cloudFolders() -> [URL] {
-        let root = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/CloudStorage", isDirectory:true)
+    static func cloudFolders(in root: URL = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/CloudStorage", isDirectory:true)) -> [URL] {
         let entries = try? fm.contentsOfDirectory(at:root, includingPropertiesForKeys:[.isDirectoryKey], options:.skipsHiddenFiles)
-        return (entries ?? []).filter { (try? $0.resourceValues(forKeys:[.isDirectoryKey]).isDirectory) == true }
+        return (entries ?? []).filter {
+            !$0.lastPathComponent.lowercased().hasPrefix("icloud") &&
+            (try? $0.resourceValues(forKeys:[.isDirectoryKey]).isDirectory) == true
+        }
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
 

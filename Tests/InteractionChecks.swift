@@ -5,6 +5,13 @@ import AppKit
         let fm = Files.fm
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
         defer { try? fm.removeItem(at:root) }
+        precondition(NSImage(systemSymbolName:"square.grid.2x2", accessibilityDescription:nil) != nil)
+        let cloud = root.appendingPathComponent("CloudStorage")
+        for name in ["iCloud云盘-1", "iCloud Drive-2", "OneDrive-Personal", "Dropbox"] {
+            try fm.createDirectory(at:cloud.appendingPathComponent(name),withIntermediateDirectories:true)
+        }
+        precondition(Files.cloudFolders(in:cloud).map(\.lastPathComponent) == ["Dropbox","OneDrive-Personal"])
+        print("PASS native layout symbol and iCloud sidebar exclusion")
         let out = root.appendingPathComponent("out",isDirectory:true)
         try fm.createDirectory(at:out,withIntermediateDirectories:true)
         let link = root.appendingPathComponent("cloud")
