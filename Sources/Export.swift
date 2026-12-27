@@ -27,7 +27,9 @@ struct Export:View {
     @State private var confirm = false
     @State private var original = AVPlayer()
     @State private var output = AVPlayer()
-    @State private var position = 0.0
+    @State private var available = CGSize(width:1200,height:800)
+    private var previewHeight:CGFloat { max(200,available.height * 0.92 - 250) }
+    private var previewWidth:CGFloat { available.width * 0.94 - 48 }
     @Environment(\.dismiss) var dismiss
 
     @State private var allowSoftware = false
@@ -170,7 +172,7 @@ struct Export:View {
                 }
             }
             if !message.isEmpty {Text(message).foregroundStyle(.orange).textSelection(.enabled)}
-        }.padding(24).frame(width:800).interactiveDismissDisabled()
+        }.padding(24).frame(width:result == nil ? 800 : previewWidth + 48).interactiveDismissDisabled()
         .task {
             for url in urls {
                 if Task.isCancelled { return }
@@ -189,21 +191,14 @@ struct Export:View {
     }
     func comparison(_ r:Render)->some View {
         VStack(alignment:.leading) {
-            HStack {
-                if !merged {
-                    VStack { Text(L("Source video")); PlaybackView(player:original) }
-                }
-                VStack { Text(L("Encoded preview")); PlaybackView(player:output) }
-            }.frame(height:260)
-            HStack {
-                Button(L("Play in Sync")){original.play();output.play()}
-                Button(L("Pause")){original.pause();output.pause()}
-                Slider(value:$position,in:0...1,onEditingChanged:{editing in
-                    if !editing, let duration = output.currentItem?.duration, duration.isNumeric {
-                        let t = CMTimeMultiplyByFloat64(duration,multiplier:position)
-                        original.seek(to:t);output.seek(to:t)
-                    }
-                })
+            if merged {
+                let width = min(previewWidth,previewHeight * 16 / 9)
+                PlaybackView(player:output)
+                    .frame(width:width,height:width * 9 / 16)
+                    .background(.black).frame(maxWidth:.infinity)
+            } else {
+                PairedPreview(original:original,output:output,height:previewHeight)
+                    .id(r.output)
             }
             Text("\(Int(r.size.width)) × \(Int(r.size.height)) · \(r.hdr ? "HDR":"SDR") · " + LF("Original %@ → Output %@",bytes(r.originalBytes),bytes(r.bytes)))
             Text(r.bytes>=r.originalBytes ? L("Output is no smaller. Keep the original.") : LF("Estimated savings: %@ (%d%%)",bytes(r.originalBytes-r.bytes),Int(100-r.bytes*100/max(1,r.originalBytes))))
@@ -226,12 +221,13 @@ struct Export:View {
     func bytes(_ n:Int)->String {ByteCountFormatter.string(fromByteCount:Int64(n),countStyle:.file)}
     func start(){
         guard let group=pending.first else { dismiss();return }
-        message="";progress=0;position=0
+        message="";progress=0
         job = Task {
             do {
                 let config = settings(group).wrappedValue
                 let target = abr ? config.rate(try plan(group)) : nil
                 let rendered = try await Encoder.run(group,quality:config.preset,cap:config.cap,cq:config.value,mbps:target,allowSoftware:allowSoftware){value in Task { @MainActor in progress=value }}
+                if let screen = NSApp.keyWindow?.screen ?? NSScreen.main { available = screen.visibleFrame.size }
                 result=rendered
                 output.replaceCurrentItem(with:AVPlayerItem(url:rendered.output))
                 if !merged { original.replaceCurrentItem(with:AVPlayerItem(url:group[0]));original.isMuted=true }
@@ -249,7 +245,12 @@ struct Export:View {
         dialog.allowedContentTypes = r.output.pathExtension=="mov" ? [.quickTimeMovie]:[.mpeg4Movie]
         guard dialog.runModal() == .OK, let dest=dialog.url else{return}
         do {
-            try Files.fm.copyItem(at:r.output,to:dest)
+            guard r.ownsOutput else { throw Problem(L("Output verification failed. Originals were preserved.")) }
+            if dest.deletingLastPathComponent().standardizedFileURL == r.output.deletingLastPathComponent().standardizedFileURL {
+                try Files.move(r.output,to:dest)
+            } else {
+                try Files.fm.copyItem(at:r.output,to:dest)
+            }
             Workspace.notifyChanges(in: [dest.deletingLastPathComponent()])
             if merged {clean=true;message=L("Saved to ")+dest.path}else{next()}
         } catch {message=error.localizedDescription}
@@ -257,7 +258,7 @@ struct Export:View {
     func replace(_ r:Render){
         let src=r.sources[0]
         do {
-            guard r.unchanged(), let date=r.originalDate,try src.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate == date,
+            guard r.ownsOutput, r.unchanged(), let date=r.originalDate,try src.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate == date,
                   try Render.bytes(src)==r.originalBytes else {throw Problem(L("Source changed. Save as a new file."))}
             let backup=try Files.trash(src)
             do { try Files.move(r.output,to:src) }
@@ -273,7 +274,7 @@ struct Export:View {
     func next(){
         original.pause();output.pause()
         original.replaceCurrentItem(with:nil);output.replaceCurrentItem(with:nil)
-        if let result { try? Files.fm.removeItem(at:result.output) }
+        if let result, result.ownsOutput { try? Files.fm.removeItem(at:result.output) }
         result=nil
         pending.removeFirst()
         start()

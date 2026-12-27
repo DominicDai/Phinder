@@ -7,10 +7,7 @@ import SwiftUI
         _ = NSApplication.shared
         let players = [AVPlayer(url:source), AVPlayer(url:output)]
         let window = NSWindow(contentRect:NSRect(x:0,y:0,width:720,height:240),styleMask:[.titled],backing:.buffered,defer:false)
-        let host = NSHostingView(rootView:HStack {
-            PlaybackView(player:players[0])
-            PlaybackView(player:players[1])
-        }.frame(width:720,height:240))
+        let host = NSHostingView(rootView:PairedPreview(original:players[0],output:players[1],height:200).frame(width:720,height:240))
         window.contentView = host
         host.layoutSubtreeIfNeeded()
         func views(_ node:NSView) -> [AVPlayerView] {
@@ -22,6 +19,13 @@ import SwiftUI
             try await Task.sleep(for:.milliseconds(30))
         }
         precondition(views(host).count == 2 && players.allSatisfy({ $0.currentItem?.status == .readyToPlay }))
+        precondition(views(host).allSatisfy { $0.controlsStyle == .none })
+        PairedPreview.play(players[0],players[1],at:.zero)
+        try await Task.sleep(for:.milliseconds(450))
+        let times = players.map { $0.currentTime().seconds }
+        print("Paired playback",times)
+        precondition(times.min()! > 0 && abs(times[0]-times[1]) < 0.1 && players[0].isMuted)
+        players.forEach { $0.pause() }
         players.forEach { $0.replaceCurrentItem(with:nil) }
         window.contentView = nil
         print("PASS dual AVPlayerView comparison after encoding")
@@ -124,6 +128,9 @@ import SwiftUI
         for q in 0...3 {
             let result = try await Encoder.run(q==3 ? [url,url]:[url],quality:q%3,allowSoftware:fallback){_ in}
             defer {try? Files.fm.removeItem(at:result.output)}
+            precondition(result.ownsOutput)
+            precondition(result.output.deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path)
+            precondition(result.output.lastPathComponent.hasSuffix(".pending.mov"))
             let clip = try await Clip(result.output)
             precondition(clip.size.width == 640 && clip.size.height == 360 && abs(clip.duration.seconds - (q==3 ? 2:1)) < 0.12)
             let format = try await clip.track.load(.formatDescriptions).first

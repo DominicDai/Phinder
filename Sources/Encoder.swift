@@ -40,6 +40,16 @@ struct Render {
     let sources:[URL]
     let output:URL
     let hdr:Bool
+    let outputID:AnyHashable
+    static func identity(_ url:URL) throws -> AnyHashable {
+        let info = try url.resourceValues(forKeys:[.fileResourceIdentifierKey,.isRegularFileKey,.isSymbolicLinkKey])
+        guard info.isRegularFile == true, info.isSymbolicLink != true,
+              let id = info.fileResourceIdentifier as? AnyHashable else {
+            throw Problem(L("Output verification failed. Originals were preserved."))
+        }
+        return id
+    }
+    var ownsOutput:Bool { (try? Self.identity(output)) == outputID && (try? Self.bytes(output)) == bytes }
     let originalBytes:Int
     let bytes:Int
     let size:CGSize
@@ -97,7 +107,7 @@ enum Encoder {
         let vo = AVAssetReaderVideoCompositionOutput(videoTracks:[v],videoSettings:[kCVPixelBufferPixelFormatTypeKey as String:pixels])
         vo.videoComposition = composition
         let ext = first.url.pathExtension.lowercased() == "mp4" ? "mp4":"mov"
-        let out = Files.fm.temporaryDirectory.appendingPathComponent("Phinder-"+UUID().uuidString+"."+ext)
+        let out = first.url.deletingLastPathComponent().appendingPathComponent("Phinder-"+UUID().uuidString+".pending."+ext)
         let writer = try AVAssetWriter(outputURL:out,fileType:ext == "mov" ? .mov:.mp4)
         var done = false
         defer { if !done {reader.cancelReading(); if writer.status == .writing {writer.cancelWriting()};try? Files.fm.removeItem(at:out)} }
@@ -160,7 +170,7 @@ enum Encoder {
         let generator = AVAssetImageGenerator(asset:check.asset)
         _ = try await generator.image(at:.zero)
         try Task.checkCancellation()
-        let result = Render(sources:urls,output:out,hdr:first.hdr,originalBytes:try urls.map(Render.bytes).reduce(0,+),bytes:try Render.bytes(out),size:size,originalDate:originalDate,inputDates:dates)
+        let result = Render(sources:urls,output:out,hdr:first.hdr,outputID:try Render.identity(out),originalBytes:try urls.map(Render.bytes).reduce(0,+),bytes:try Render.bytes(out),size:size,originalDate:originalDate,inputDates:dates)
         done = true
         progress(1)
         return result
