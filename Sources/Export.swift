@@ -349,7 +349,7 @@ struct OutputPreview:View {
         .confirmationDialog(L("Move these originals to the Trash?"),isPresented:$confirm) {
             Button(L("Move to Trash"),role:.destructive) {
                 guard r.unchanged(), !w.busy else {message=L("Original changed and was preserved.");return}
-                w.perform(.trash,r.sources)
+                w.perform(.trash,r.sources,verified:Dictionary(zip(r.sources,r.inputs),uniquingKeysWith:{ first,_ in first }))
                 next()
             }
             Button(L("Keep Originals"),role:.cancel){next()}
@@ -376,8 +376,9 @@ struct OutputPreview:View {
     func replace(_ r:Render){
         let src=r.sources[0]
         do {
-            guard r.ownsOutput, r.unchanged(), let date=r.originalDate,try src.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate == date,
-                  try Render.bytes(src)==r.originalBytes else {throw Problem(L("Source changed. Save as a new file."))}
+            guard r.ownsOutput, r.unchanged(), !r.hdr, r.bytes < r.originalBytes else {
+                throw Problem(L("Source changed. Save as a new file."))
+            }
             let backup=try Files.trash(src)
             do { try Files.move(r.output,to:src) }
             catch {

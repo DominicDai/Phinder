@@ -234,7 +234,7 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
         renameURL = nil
         perform(.rename(name), [item.url])
     }
-    func perform(_ action:Action,_ input:[URL]? = nil) {
+    func perform(_ action:Action,_ input:[URL]? = nil, verified:[URL:FileStamp]? = nil) {
         guard !busy else { return }
         let p = pane, list = p.visible
         var urls = input ?? pick.map(\.url)
@@ -255,6 +255,11 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
                             try Files.fm.createDirectory(at:out,withIntermediateDirectories:false)
                             changes.append(Change(out,nil))
                         case .trash:
+                            if let verified {
+                                guard let stamp = verified[src], try FileStamp(src) == stamp else {
+                                    throw Problem(L("Original changed and was preserved."))
+                                }
+                            }
                             changes.append(Change(try Files.trash(src),src))
                         case .rename(let name):
                             let out = try Files.target(src.deletingLastPathComponent(),name)

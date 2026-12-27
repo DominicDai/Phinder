@@ -131,6 +131,17 @@ import SwiftUI
         precondition(abs(cqClip.fps-25)<0.1)
         try await checkComparison(url,custom.output)
         try await checkWorkshop(custom)
+        let listed = try Item.scan(root)
+        precondition(!listed.contains { $0.name == custom.output.lastPathComponent })
+        let alternate = root.appendingPathComponent("alternate.mov")
+        try Files.fm.copyItem(at:url,to:alternate)
+        let before = try FileStamp(alternate)
+        let modified = try alternate.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate!
+        try Files.fm.moveItem(at:alternate,to:root.appendingPathComponent("preserved.mov"))
+        try original.write(to:alternate)
+        try Files.fm.setAttributes([.modificationDate:modified],ofItemAtPath:alternate.path)
+        precondition(!before.sameFile(alternate))
+        print("PASS active output exclusion and same-name source replacement detection")
         for bitrate in [128000,320000] {
             let sound = root.appendingPathComponent("tone-\(bitrate).m4a")
             do {
@@ -175,6 +186,18 @@ import SwiftUI
             precondition(format?.mediaSubType == .hevc)
             let source = try Data(contentsOf:url)
             precondition(source == original)
+            if q == 3 {
+                precondition(result.unchanged())
+                let date = try first.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate!
+                try Files.fm.moveItem(at:first,to:root.appendingPathComponent("old-first.mov"))
+                try original.write(to:first)
+                try Files.fm.setAttributes([.modificationDate:date],ofItemAtPath:first.path)
+                precondition(!result.unchanged())
+                try Files.fm.moveItem(at:result.output,to:root.appendingPathComponent("old-output.mov"))
+                try Data([1]).write(to:result.output)
+                precondition(!result.ownsOutput)
+                print("PASS reject replaced merge input and output")
+            }
             print("PASS",q,clip.size,clip.duration.seconds,result.bytes)
         }
     }

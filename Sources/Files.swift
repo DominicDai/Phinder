@@ -1,6 +1,43 @@
 import Foundation
 import UniformTypeIdentifiers
 
+struct FileStamp: Equatable {
+    let volume:dev_t
+    let inode:ino_t
+    let size:Int
+    let seconds:Int
+    let nanos:Int
+
+    init(_ url:URL) throws {
+        var info = stat()
+        guard lstat(url.path,&info) == 0, info.st_mode & S_IFMT == S_IFREG else {
+            throw Problem(L("Cannot verify file identity."))
+        }
+        volume = info.st_dev
+        inode = info.st_ino
+        size = Int(info.st_size)
+        seconds = info.st_mtimespec.tv_sec
+        nanos = info.st_mtimespec.tv_nsec
+    }
+    func sameFile(_ url:URL) -> Bool {
+        guard let current = try? Self(url) else { return false }
+        return volume == current.volume && inode == current.inode
+    }
+}
+
+// Only outputs owned by a live job are excluded. Never delete by filename.
+final class ActiveOutput {
+    private static let lock = NSLock()
+    private static var names = Set<String>()
+    let url:URL
+    init(_ url:URL) {
+        self.url = url
+        _ = Self.lock.withLock { Self.names.insert(url.lastPathComponent) }
+    }
+    deinit { _ = Self.lock.withLock { Self.names.remove(url.lastPathComponent) } }
+    static func snapshot() -> Set<String> { lock.withLock { names } }
+}
+
 struct Item: Identifiable, Hashable {
     let url: URL
     let folder: Bool
@@ -14,7 +51,9 @@ struct Item: Identifiable, Hashable {
         let keys: Set<URLResourceKey> = [.isSymbolicLinkKey,.isDirectoryKey,.isPackageKey,.contentModificationDateKey,.fileSizeKey]
         var types: [String: (Bool, Bool)] = [:]
         let urls = try FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:Array(keys),options:.skipsHiddenFiles)
-        return try urls.map { url in
+        let active = ActiveOutput.snapshot()
+        return try urls.compactMap { url -> Item? in
+            if !active.isEmpty && active.contains(url.lastPathComponent) { return nil }
             try Task.checkCancellation()
             let v = try? url.resourceValues(forKeys:keys)
             let ext = url.pathExtension.lowercased()

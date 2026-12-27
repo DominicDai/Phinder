@@ -43,27 +43,16 @@ struct Render {
         sources[0].deletingPathExtension().lastPathComponent + "-HEVC." + output.pathExtension
     }
     let hdr:Bool
-    let outputID:AnyHashable
-    static func identity(_ url:URL) throws -> AnyHashable {
-        let info = try url.resourceValues(forKeys:[.fileResourceIdentifierKey,.isRegularFileKey,.isSymbolicLinkKey])
-        guard info.isRegularFile == true, info.isSymbolicLink != true,
-              let id = info.fileResourceIdentifier as? AnyHashable else {
-            throw Problem(L("Output verification failed. Originals were preserved."))
-        }
-        return id
-    }
-    var ownsOutput:Bool { (try? Self.identity(output)) == outputID && (try? Self.bytes(output)) == bytes }
-    let originalBytes:Int
-    let bytes:Int
+    let registration:ActiveOutput
+    let outputStamp:FileStamp
+    let inputs:[FileStamp]
+    var ownsOutput:Bool { (try? FileStamp(output)) == outputStamp }
+    var originalBytes:Int { inputs.reduce(0){ $0 + $1.size } }
+    var bytes:Int { outputStamp.size }
     let size:CGSize
-    let originalDate:Date?
-    let inputDates:[Date]
     func unchanged() -> Bool {
-        zip(sources,inputDates).allSatisfy { url,date in
-            (try? url.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate) == date
-        }
+        inputs.count == sources.count && zip(sources,inputs).allSatisfy { (try? FileStamp($0.0)) == $0.1 }
     }
-    static func bytes(_ url:URL)throws -> Int { try url.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? 0 }
 }
 
 enum Encoder {
@@ -72,14 +61,10 @@ enum Encoder {
     }
 
     static func run(_ urls:[URL],quality:Int,cap:Int = 0,cq:Double? = nil,mbps:Double? = nil,allowSoftware:Bool = false,progress:@escaping @Sendable (Double)->Void) async throws -> Render {
-        let dates = try urls.map { url in
-            guard let date = try url.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate else {throw Problem(L("Cannot verify the original modification date."))}
-            return date
-        }
+        let inputs = try urls.map(FileStamp.init)
         var clips = [Clip]()
         for url in urls { clips.append(try await Clip(url)) }
         guard let first = clips.first else {throw Problem(L("Select a video first."))}
-        let originalDate = try first.url.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate
         let size = CGSize(width:clips.map(\.size.width).max()!,height:clips.map(\.size.height).max()!)
         guard clips.allSatisfy({ ($0.size.width >= $0.size.height) == (first.size.width >= first.size.height) }) else {throw Problem(L("Merge landscape and portrait videos separately."))}
         guard clips.allSatisfy({$0.hdr == first.hdr && (!$0.hdr || $0.transfer == first.transfer)}) else {throw Problem(L("Group clips by dynamic range."))}
@@ -115,9 +100,17 @@ enum Encoder {
         vo.videoComposition = composition
         let ext = outputExtension(for:first.url)
         let out = first.url.deletingLastPathComponent().appendingPathComponent("Phinder-"+UUID().uuidString+".pending."+ext)
+        let registration = ActiveOutput(out)
         let writer = try AVAssetWriter(outputURL:out,fileType:ext == "mov" ? .mov:.mp4)
         var done = false
-        defer { if !done {reader.cancelReading(); if writer.status == .writing {writer.cancelWriting()};try? Files.fm.removeItem(at:out)} }
+        var created:FileStamp?
+        defer {
+            if !done {
+                reader.cancelReading()
+                if writer.status == .writing { writer.cancelWriting() }
+                if created?.sameFile(out) == true { try? Files.fm.removeItem(at:out) }
+            }
+        }
         writer.metadata = (try? await first.asset.load(.metadata)) ?? []
         var compression:[String:Any] = [AVVideoProfileLevelKey:first.hdr ? kVTProfileLevel_HEVC_Main10_AutoLevel : kVTProfileLevel_HEVC_Main_AutoLevel]
         if let mbps { compression[AVVideoAverageBitRateKey] = Int(mbps * 1e6) }
@@ -151,6 +144,7 @@ enum Encoder {
             reader.add(source);writer.add(sink)
         }
         guard reader.startReading(),writer.startWriting() else {throw reader.error ?? writer.error ?? Problem(L("Cannot start the encoder."))}
+        created = try? FileStamp(out)
         writer.startSession(atSourceTime:.zero)
         var last = -1
         while !streams.isEmpty {
@@ -177,7 +171,9 @@ enum Encoder {
         let generator = AVAssetImageGenerator(asset:check.asset)
         _ = try await generator.image(at:.zero)
         try Task.checkCancellation()
-        let result = Render(sources:urls,output:out,hdr:first.hdr,outputID:try Render.identity(out),originalBytes:try urls.map(Render.bytes).reduce(0,+),bytes:try Render.bytes(out),size:size,originalDate:originalDate,inputDates:dates)
+        let stamp = try FileStamp(out)
+        if let created, !created.sameFile(out) { throw Problem(L("Cannot verify file identity.")) }
+        let result = Render(sources:urls,output:out,hdr:first.hdr,registration:registration,outputStamp:stamp,inputs:inputs,size:size)
         done = true
         progress(1)
         return result
