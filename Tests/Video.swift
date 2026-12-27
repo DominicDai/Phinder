@@ -41,8 +41,57 @@ import AVFoundation
         precondition(start.actualTime < middle.actualTime && middle.actualTime < end.actualTime)
         precondition(end.image.width <= 384 && end.image.height <= 288)
         print("PASS hover preview frame order and size")
+        #if arch(x86_64)
+        let fallback = true
+        #else
+        let fallback = false
+        #endif
+        let sourceClip = try await Clip(url)
+        let plan = try VideoPlan([sourceClip],quality:1,cap:24)
+        let target = plan.sourceMbps / 2
+        precondition(plan.fps == 24 && plan.suggested == 2.5 && plan.audioBps == 0)
+        precondition(plan.estimate(plan.sourceMbps) == nil && plan.estimate(.nan) == nil)
+        precondition(plan.estimate(target) == Int(target * 1e6 * plan.seconds / 8))
+        do {
+            _ = try await Encoder.run([url],quality:1,mbps:plan.sourceMbps){_ in}
+            fatalError("source rate accepted")
+        } catch is Problem {}
+        let abr = try await Encoder.run([url],quality:1,cap:24,mbps:target,allowSoftware:fallback){_ in}
+        defer { try? Files.fm.removeItem(at:abr.output) }
+        let reduced = try await Clip(abr.output)
+        precondition(abs(reduced.fps-24)<0.1 && reduced.size == sourceClip.size && reduced.audio == nil)
+        print("PASS ABR size estimate, rate guard and 24 FPS")
+        for bitrate in [128000,320000] {
+            let sound = root.appendingPathComponent("tone-\(bitrate).m4a")
+            do {
+                let file = try AVAudioFile(forWriting:sound,settings:[AVFormatIDKey:kAudioFormatMPEG4AAC,AVSampleRateKey:48000,AVNumberOfChannelsKey:2,AVEncoderBitRateKey:bitrate])
+                let buffer = AVAudioPCMBuffer(pcmFormat:file.processingFormat,frameCapacity:48000)!
+                buffer.frameLength = 48000
+                for channel in 0..<2 {
+                    for i in 0..<48000 { buffer.floatChannelData![channel][i] = Float.random(in:-0.1...0.1) }
+                }
+                try file.write(from:buffer)
+            }
+            let mix = AVMutableComposition()
+            let audioAsset = AVURLAsset(url:sound)
+            defer { withExtendedLifetime(audioAsset) {} }
+            let soundTrack = try await audioAsset.loadTracks(withMediaType:.audio).first!
+            for track in [sourceClip.track,soundTrack] {
+                let dest = mix.addMutableTrack(withMediaType:track.mediaType,preferredTrackID:kCMPersistentTrackID_Invalid)!
+                try dest.insertTimeRange(CMTimeRange(start:.zero,duration:sourceClip.duration),of:track,at:.zero)
+            }
+            let movie = root.appendingPathComponent("sound-\(bitrate).mov")
+            let session = AVAssetExportSession(asset:mix,presetName:AVAssetExportPresetPassthrough)!
+            try await session.export(to:movie,as:.mov)
+            let before = try await Clip(movie)
+            let encoded = try await Encoder.run([movie],quality:1,allowSoftware:fallback){_ in}
+            defer { try? Files.fm.removeItem(at:encoded.output) }
+            let after = try await Clip(encoded.output)
+            NSLog("Audio bps %f %f",before.audioRate,after.audioRate)
+            precondition(after.audioRate > 0 && abs(after.audioRate - min(before.audioRate,256000)) < 20000)
+        }
         for q in 0...3 {
-            let result = try await Encoder.run(q==3 ? [url,url]:[url],quality:q%3){_ in}
+            let result = try await Encoder.run(q==3 ? [url,url]:[url],quality:q%3,allowSoftware:fallback){_ in}
             defer {try? Files.fm.removeItem(at:result.output)}
             let clip = try await Clip(result.output)
             precondition(clip.size.width == 640 && clip.size.height == 360 && abs(clip.duration.seconds - (q==3 ? 2:1)) < 0.12)

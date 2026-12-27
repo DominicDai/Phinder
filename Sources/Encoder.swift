@@ -12,6 +12,9 @@ struct Clip {
     let transfer:String
     let hdr:Bool
     let audio:AVAssetTrack?
+    let videoRate:Double
+    let audioRate:Double
+    let audioFormat:CMAudioFormatDescription?
     init(_ url:URL) async throws {
         self.url = url
         let source = AVURLAsset(url:url)
@@ -19,6 +22,9 @@ struct Clip {
         guard let video = try await source.loadTracks(withMediaType:.video).first else { throw Problem(L("No video track found.")) }
         track = video
         audio = try await source.loadTracks(withMediaType:.audio).first
+        videoRate = Double(try await video.load(.estimatedDataRate))
+        audioRate = Double(try await audio?.load(.estimatedDataRate) ?? 0)
+        audioFormat = try await audio?.load(.formatDescriptions).first
         duration = try await source.load(.duration)
         fps = try await video.load(.nominalFrameRate)
         transform = try await video.load(.preferredTransform)
@@ -48,7 +54,7 @@ struct Render {
 }
 
 enum Encoder {
-    static func run(_ urls:[URL],quality:Int,progress:@escaping @Sendable (Double)->Void) async throws -> Render {
+    static func run(_ urls:[URL],quality:Int,cap:Int = 0,mbps:Double? = nil,allowSoftware:Bool = false,progress:@escaping @Sendable (Double)->Void) async throws -> Render {
         let dates = try urls.map { url in
             guard let date = try url.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate else {throw Problem(L("Cannot verify the original modification date."))}
             return date
@@ -61,6 +67,8 @@ enum Encoder {
         guard clips.allSatisfy({ ($0.size.width >= $0.size.height) == (first.size.width >= first.size.height) }) else {throw Problem(L("Merge landscape and portrait videos separately."))}
         guard clips.allSatisfy({$0.hdr == first.hdr && (!$0.hdr || $0.transfer == first.transfer)}) else {throw Problem(L("Group clips by dynamic range."))}
         guard clips.allSatisfy({abs($0.fps-first.fps)<0.01}) else { throw Problem(L("Group clips by frame rate.")) }
+        let plan = try VideoPlan(clips,quality:quality,cap:cap)
+        if let mbps, plan.estimate(mbps) == nil { throw Problem(L("Enter a positive rate below the source video rate. Re-encoding may increase size and reduce quality.")) }
         let timeline = AVMutableComposition()
         guard let v = timeline.addMutableTrack(withMediaType:.video,preferredTrackID:kCMPersistentTrackID_Invalid),
               let a = timeline.addMutableTrack(withMediaType:.audio,preferredTrackID:kCMPersistentTrackID_Invalid) else {throw Problem(L("Cannot create a timeline."))}
@@ -83,7 +91,7 @@ enum Encoder {
         let composition = AVMutableVideoComposition()
         composition.instructions = instructions
         composition.renderSize = size
-        composition.frameDuration = CMTime(seconds:1/Double(max(first.fps,1)),preferredTimescale:60000)
+        composition.frameDuration = CMTime(seconds:1/plan.fps,preferredTimescale:60000)
         let reader = try AVAssetReader(asset:timeline)
         let pixels = first.hdr ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         let vo = AVAssetReaderVideoCompositionOutput(videoTracks:[v],videoSettings:[kCVPixelBufferPixelFormatTypeKey as String:pixels])
@@ -94,10 +102,13 @@ enum Encoder {
         var done = false
         defer { if !done {reader.cancelReading(); if writer.status == .writing {writer.cancelWriting()};try? Files.fm.removeItem(at:out)} }
         writer.metadata = (try? await first.asset.load(.metadata)) ?? []
+        var compression:[String:Any] = [AVVideoProfileLevelKey:first.hdr ? kVTProfileLevel_HEVC_Main10_AutoLevel : kVTProfileLevel_HEVC_Main_AutoLevel]
+        if let mbps { compression[AVVideoAverageBitRateKey] = Int(mbps * 1e6) }
+        else { compression[AVVideoQualityKey] = [0.32,0.57,0.82][quality] }
         var settings:[String:Any] = [
             AVVideoCodecKey:AVVideoCodecType.hevc,AVVideoWidthKey:Int(size.width),AVVideoHeightKey:Int(size.height),
-            AVVideoCompressionPropertiesKey:[AVVideoQualityKey:[0.32,0.57,0.82][quality], AVVideoProfileLevelKey:first.hdr ? kVTProfileLevel_HEVC_Main10_AutoLevel : kVTProfileLevel_HEVC_Main_AutoLevel] as [String:Any],
-            AVVideoEncoderSpecificationKey:[kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder as String:true]
+            AVVideoCompressionPropertiesKey:compression,
+            AVVideoEncoderSpecificationKey:[(allowSoftware ? kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder : kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder) as String:true]
         ]
         if first.hdr {
             settings[AVVideoColorPropertiesKey] = [AVVideoColorPrimariesKey:AVVideoColorPrimaries_ITU_R_2020,AVVideoTransferFunctionKey:first.transfer,AVVideoYCbCrMatrixKey:AVVideoYCbCrMatrix_ITU_R_2020]
@@ -108,8 +119,11 @@ enum Encoder {
         guard writer.canApply(outputSettings:settings,forMediaType:.video) else {throw Problem(L("This Mac does not support these HEVC settings."))}
         var streams:[(AVAssetReaderOutput,AVAssetWriterInput)] = [(vo,AVAssetWriterInput(mediaType:.video,outputSettings:settings))]
         let audio = clips.contains{$0.audio != nil}
-        if audio {
-            streams.append((AVAssetReaderTrackOutput(track:a,outputSettings:[AVFormatIDKey:kAudioFormatLinearPCM]),AVAssetWriterInput(mediaType:.audio,outputSettings:[AVFormatIDKey:kAudioFormatMPEG4AAC,AVSampleRateKey:48000,AVNumberOfChannelsKey:2,AVEncoderBitRateKey:192000])))
+        if audio, let track = clips.first(where:{ $0.audio != nil }), track.audioRate <= 256000 {
+            let input = AVAssetWriterInput(mediaType:.audio,outputSettings:nil,sourceFormatHint:track.audioFormat)
+            streams.append((AVAssetReaderTrackOutput(track:a,outputSettings:nil),input))
+        } else if audio {
+            streams.append((AVAssetReaderTrackOutput(track:a,outputSettings:[AVFormatIDKey:kAudioFormatLinearPCM]),AVAssetWriterInput(mediaType:.audio,outputSettings:[AVFormatIDKey:kAudioFormatMPEG4AAC,AVSampleRateKey:48000,AVNumberOfChannelsKey:2,AVEncoderBitRateKey:256000,AVEncoderBitRateStrategyKey:AVAudioBitRateStrategy_Constant])))
         }
         for (source,sink) in streams {
             guard reader.canAdd(source),writer.canAdd(sink) else {throw Problem(L("Unsupported media track."))}
@@ -146,5 +160,47 @@ enum Encoder {
         done = true
         progress(1)
         return result
+    }
+}
+
+struct VideoPlan {
+    let fps, sourceMbps, seconds, audioBps, suggested:Double
+    init(_ clips:[Clip], quality:Int, cap:Int) throws {
+        guard let first = clips.first, clips.allSatisfy({ $0.fps.isFinite && $0.fps > 0 && $0.duration.seconds.isFinite && $0.duration.seconds > 0 }) else { throw Problem(L("Missing duration or frame rate.")) }
+        fps = min(Double(first.fps),cap > 0 ? Double(cap) : .infinity)
+        let total = clips.reduce(0.0){ $0 + $1.duration.seconds }
+        seconds = total
+        sourceMbps = clips.allSatisfy { $0.videoRate.isFinite && $0.videoRate > 0 }
+            ? clips.reduce(0.0){ $0 + $1.videoRate * $1.duration.seconds } / total / 1e6 : 0
+        let tracks = clips.filter { $0.audio != nil }
+        guard tracks.allSatisfy({ clip in
+            guard let desc = clip.audioFormat, let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee else { return false }
+            return clip.audioRate.isFinite && clip.audioRate > 0 && (1...2).contains(asbd.mChannelsPerFrame)
+        }) else { throw Problem(L("Unknown audio rate or unsupported channel layout.")) }
+        if tracks.isEmpty { audioBps = 0 }
+        else if tracks.allSatisfy({ $0.audioRate > 256000 }) { audioBps = 256000 }
+        else {
+            guard let format = tracks.first?.audioFormat, format.mediaSubType.rawValue == kAudioFormatMPEG4AAC,
+                tracks.allSatisfy({ $0.audioRate <= 256000 && $0.audioFormat == format }) else {
+                throw Problem(L("Audio cannot be copied safely. Process compatible AAC tracks separately."))
+            }
+            audioBps = tracks.reduce(0.0){ $0 + $1.audioRate * $1.duration.seconds } / total
+        }
+        let edge = clips.map { max($0.size.width,$0.size.height) }.max()!
+        let table:[[Double]]
+        switch edge {
+        case ...1280: table = [[1.5,2.5,4],[2.5,4,6],[4,7,11]]
+        case ...1920: table = [[3,5,8],[5,8,12],[9,14,21]]
+        case ...2880: table = [[5,9,15],[8,14,22],[14,25,39]]
+        case ...4096: table = [[10,16,25],[16,25,40],[28,45,70]]
+        default: table = [[35,60,95],[56,96,152],[98,168,266]]
+        }
+        suggested = table[fps <= 30.1 ? 0 : fps <= 60.1 ? 1 : 2][quality] * (first.hdr ? 1.2 : 1)
+    }
+
+    func estimate(_ mbps:Double) -> Int? {
+        let n = (mbps * 1e6 + audioBps) * seconds / 8
+        guard (0.001...1000).contains(mbps), mbps < sourceMbps, n < Double(Int.max) else { return nil }
+        return Int(n)
     }
 }
