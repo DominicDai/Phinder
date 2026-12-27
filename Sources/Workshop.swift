@@ -14,6 +14,7 @@ import UniformTypeIdentifiers
     func open(_ source:Workspace? = nil) {
         if window == nil {
             let host = makeWindow(L("Video Workshop"),size:CGSize(width:880,height:650),minimum:CGSize(width:780,height:560))
+            host.subtitle = L("HEVC · Original resolution")
             host.contentView = NSHostingView(rootView:Export(queue:self))
             window = host
         }
@@ -71,7 +72,6 @@ import UniformTypeIdentifiers
         let host = NSWindow(contentRect:NSRect(origin:.zero,size:size),
             styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
         host.title = title
-        host.titleVisibility = title == L("Video Workshop") ? .hidden : .visible
         host.isReleasedWhenClosed = false
         host.contentMinSize = minimum
         host.delegate = self

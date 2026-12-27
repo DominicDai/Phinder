@@ -204,7 +204,6 @@
 "Source video" = "原视频";
 "Encoded preview" = "压缩预览";
 "Skipped duplicates or unsupported files." = "已跳过重复或不支持的文件。";
-"Add Videos…" = "添加视频…";
 "Drop videos here" = "拖入视频或点击添加";
 "Remove from queue" = "从队列移除，保留原文件";
 "Add files from Finder or Phinder." = "支持从访达或 Phinder 拖入多个视频。";

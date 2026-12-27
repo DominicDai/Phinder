@@ -57,22 +57,20 @@ struct Export:View {
     }
 
     private var controls:some View {
-        HStack(spacing:20) {
-            VStack(alignment:.leading) {
-                Text(L("Mode")).font(.headline)
-                Picker("",selection:$merged) {
-                    Text(L("Compress Individually")).tag(false)
-                    Text(L("Merge and Compress")).tag(true)
-                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth:.infinity)
+        HStack(alignment:.center,spacing:10) {
+            Text(L("Mode")).fontWeight(.medium)
+            Picker(L("Mode"),selection:$merged) {
+                Text(L("Compress Individually")).tag(false)
+                Text(L("Merge and Compress")).tag(true)
             }
-            VStack(alignment:.leading) {
-                Text(L("Rate control")).font(.headline)
-                Picker("",selection:$abr) {
-                    Text(L("Fixed quality")).tag(false)
-                    Text(L("Average bitrate")).tag(true)
-                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth:.infinity)
+            Spacer(minLength:8)
+            Text(L("Rate control")).fontWeight(.medium)
+            Picker(L("Rate control"),selection:$abr) {
+                Text(L("Fixed quality")).tag(false)
+                Text(L("Average bitrate")).tag(true)
             }
         }
+        .labelsHidden().pickerStyle(.segmented).lineLimit(1)
     }
 
     @ViewBuilder private func details(_ group:[URL]) -> some View {
@@ -138,19 +136,7 @@ struct Export:View {
     var body: some View {
         @Bindable var model = queue
         let eligible = ready
-        VStack(spacing:14) {
-            HStack(spacing:12) {
-                Image(systemName:"film.stack").font(.title2.weight(.medium))
-                    .foregroundStyle(.white).frame(width:42,height:42)
-                    .background(Color.accentColor.gradient,in:RoundedRectangle(cornerRadius:11))
-                VStack(alignment:.leading,spacing:3) {
-                    Text(L("Video Workshop")).font(.title2.bold())
-                    Text(L("HEVC · Original resolution")).foregroundStyle(.secondary).font(.callout)
-                }
-                Spacer()
-                Button { queue.choose() } label: { Label(L("Add Videos…"),systemImage:"plus") }
-                    .controlSize(.large)
-            }
+        VStack(spacing:12) {
             controls.disabled(queue.active)
             if queue.active {
                 HStack(spacing:12) {
@@ -204,6 +190,7 @@ struct Export:View {
                     if urls.isEmpty { Text(L("Add files from Finder or Phinder.")).foregroundStyle(.secondary) }
                 }.frame(maxWidth:.infinity,maxHeight:urls.isEmpty ? .infinity : 38)
                 .contentShape(Rectangle()).onTapGesture { queue.choose() }
+                .accessibilityAddTraits(.isButton).accessibilityAction { queue.choose() }
             }
             .background(Color(nsColor:.controlBackgroundColor))
             .clipShape(RoundedRectangle(cornerRadius:12))
@@ -229,7 +216,7 @@ struct Export:View {
             Text(merged ? L("Drag to reorder. Review each output before confirming. HDR requires Save As and may lose dynamic metadata.") :
                 abr ? L("Single pass · Estimated from duration and audio + video rates. Invalid items are skipped.") : L("Single pass · Higher CQ favors detail and generally produces larger files."))
                 .foregroundStyle(.secondary).font(.caption).frame(maxWidth:.infinity,alignment:.leading)
-        }.padding(20)
+        }.padding(.horizontal,18).padding(.vertical,14)
         .task(id:urls) {
             for url in urls where clips[url] == nil && failures[url] == nil {
                 if Task.isCancelled { return }
@@ -352,7 +339,7 @@ struct OutputPreview:View {
 
     func save(_ r:Render){
         let dialog=NSSavePanel()
-        dialog.nameFieldStringValue = (merged ? L("Merged") : r.sources[0].deletingPathExtension().lastPathComponent+"-HEVC")+"."+r.output.pathExtension
+        dialog.nameFieldStringValue = r.suggestedFilename
         dialog.directoryURL=r.sources[0].deletingLastPathComponent()
         dialog.allowedContentTypes = r.output.pathExtension=="mov" ? [.quickTimeMovie]:[.mpeg4Movie]
         guard dialog.runModal() == .OK, let dest=dialog.url else{return}

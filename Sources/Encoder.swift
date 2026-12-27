@@ -39,6 +39,9 @@ struct Clip {
 struct Render {
     let sources:[URL]
     let output:URL
+    var suggestedFilename:String {
+        sources[0].deletingPathExtension().lastPathComponent + "-HEVC." + output.pathExtension
+    }
     let hdr:Bool
     let outputID:AnyHashable
     static func identity(_ url:URL) throws -> AnyHashable {

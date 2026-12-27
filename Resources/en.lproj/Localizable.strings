@@ -204,8 +204,7 @@
 "Source video" = "Source video";
 "Encoded preview" = "Encoded preview";
 "Skipped duplicates or unsupported files." = "Skipped duplicates or unsupported files.";
-"Add Videos…" = "Add Videos…";
-"Drop videos here" = "Drop videos here";
+"Drop videos here" = "Drop videos here or click to add";
 "Remove from queue" = "Remove from queue";
 "Add files from Finder or Phinder." = "Add files from Finder or Phinder.";
 "HDR requires Save As and may lose dynamic metadata." = "HDR requires Save As and may lose dynamic metadata.";

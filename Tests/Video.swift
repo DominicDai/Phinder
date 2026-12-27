@@ -13,7 +13,7 @@ import SwiftUI
         precondition(queue.window === window)
         precondition(queue.add([source,source,source.deletingPathExtension().appendingPathExtension("txt")]))
         precondition(queue.urls.count == 1)
-        window.setContentSize(CGSize(width:805,height:580))
+        window.setContentSize(CGSize(width:780,height:560))
         try await Task.sleep(for:.milliseconds(300))
         window.contentView?.layoutSubtreeIfNeeded()
         queue.active = true
@@ -157,9 +157,12 @@ import SwiftUI
             NSLog("Audio bps %f %f",before.audioRate,after.audioRate)
             precondition(after.audioRate > 0 && abs(after.audioRate - min(before.audioRate,256000)) < 20000)
         }
+        let first = root.appendingPathComponent("雪山.晨曦.01.mov")
+        try Files.fm.copyItem(at:url,to:first)
         for q in 0...3 {
-            let result = try await Encoder.run(q==3 ? [url,url]:[url],quality:q%3,allowSoftware:fallback){_ in}
+            let result = try await Encoder.run(q==3 ? [first,url]:[url],quality:q%3,allowSoftware:fallback){_ in}
             defer {try? Files.fm.removeItem(at:result.output)}
+            precondition(result.suggestedFilename == (q == 3 ? "雪山.晨曦.01-HEVC.mov" : "test-HEVC.mov"))
             precondition(result.ownsOutput)
             precondition(result.output.deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path)
             precondition(result.output.lastPathComponent.hasSuffix(".pending.mov"))
