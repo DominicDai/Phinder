@@ -249,7 +249,8 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
                             changes.append(Change(try Files.trash(src),src))
                         case .rename(let name):
                             let out = try Files.target(src.deletingLastPathComponent(),name)
-                            try Files.move(src,to:out); changes.append(Change(out,src))
+                            let destination = src.hasDirectoryPath ? URL(fileURLWithPath:out.path, isDirectory:true) : out
+                            try Files.move(src,to:destination); changes.append(Change(destination,src))
                         case .move(let dir), .copy(let dir):
                             let out = try Files.target(dir,src.lastPathComponent)
                             if case .copy = action {

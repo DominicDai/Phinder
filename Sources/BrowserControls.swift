@@ -38,28 +38,3 @@ struct FolderSearch: NSViewRepresentable {
         }
     }
 }
-
-struct RenameField: View {
-    let item: Item
-    let w: Workspace
-    @State private var value = ""
-    @State private var selection: TextSelection?
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        TextField(L("Name"), text:$value, selection:$selection)
-            .textFieldStyle(.roundedBorder)
-            .onAppear {
-                value = item.name
-                let stem = item.folder ? value : (value as NSString).deletingPathExtension
-                selection = TextSelection(range: value.startIndex..<value.index(value.startIndex,offsetBy:stem.count))
-                focused = true
-            }
-            .onSubmit { w.rename(item, to:value) }
-            .onExitCommand { w.renameURL = nil }
-            .onChange(of:focused) {
-                if !focused && w.message.isEmpty { w.rename(item, to:value) }
-            }
-            .onChange(of:w.message) { if w.message.isEmpty { focused = true } }
-    }
-}
