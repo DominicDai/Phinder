@@ -192,9 +192,10 @@ struct Desktop:View {
                 Button(L("New Folder"),systemImage:"folder.badge.plus"){ name=L("New Folder"); prompt=name }.keyboardShortcut("n",modifiers:[.command,.shift])
                     .help(L("New Folder (⇧⌘N)\nCreate and name a folder here."))
             }
-            Button(L("Compress or Merge Videos"),systemImage:"film.stack"){exportURLs=w.pick.filter(\.video).map(\.url)}.disabled(!w.pick.contains(where:{$0.video}))
+            let hasVideo = w.pick.contains(where: \.video)
+            Button(L("Compress or Merge Videos"),systemImage:"film.stack"){exportURLs=w.pick.filter(\.video).map(\.url)}.disabled(!hasVideo)
                 .help(L("Compress or Merge Videos\nChoose quality and compress individually or reorder and merge."))
-            Button(L("Rename by Capture Time"),systemImage:"calendar.badge.clock"){w.stamp()}.disabled(!w.pick.contains(where:{$0.video}))
+            Button(L("Rename by Capture Time"),systemImage:"calendar.badge.clock"){w.stamp()}.disabled(!hasVideo)
                 .help(L("Rename by Capture Time\nRename selected videos using capture time or file creation time if unavailable."))
             Button(L("Move to Trash"),systemImage:"trash"){w.perform(.trash)}.disabled(editing || w.pick.isEmpty || w.busy).keyboardShortcut(.delete)
                 .help(L("Move to Trash (⌘Delete)\nUndo with ⌘Z."))
@@ -264,13 +265,17 @@ struct Browser:View {
             }
             Divider()
             HStack {
-                Text(entries.count == 1 ? L("1 item") : LF("%d items",entries.count)).font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                if !p.selected.isEmpty {
-                    Text(LF("%d selected",p.selected.count)).font(.caption).foregroundStyle(Color.accentColor)
+                if let item = p.singleItem, item.photo || item.video {
+                    MediaStatus(item:item).id(item)
+                } else {
+                    Text(entries.count == 1 ? L("1 item") : LF("%d items",entries.count)).font(.caption).foregroundStyle(.secondary)
+                    Spacer(minLength:0)
+                    if !p.selected.isEmpty {
+                        Text(LF("%d selected",p.selected.count)).font(.caption).foregroundStyle(Color.accentColor)
+                    }
                 }
                 if p.grid {Slider(value:$p.width,in:72...188).frame(width:90).controlSize(.small)}
-            }.padding(8)
+            }.lineLimit(1).padding(8)
         }.frame(minWidth:218,maxWidth:.infinity,minHeight:185,maxHeight:.infinity)
         .background(Color(nsColor:.textBackgroundColor))
         .overlay(Rectangle().stroke(Color.accentColor,lineWidth:over ? 5 : (w.active==index ? 2 : 0)).allowsHitTesting(false))

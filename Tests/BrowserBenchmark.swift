@@ -31,6 +31,15 @@ import Foundation
             precondition(w.current?.url == pane.visible[5000+i].url && w.pick.count == 1)
         }
         print("100 steps", step.duration(to: clock.now))
+        pane.selected = [pane.visible[9800].url]
+        let nav = clock.now
+        for _ in 0..<100 { _ = pane.moveSelection(by:1) }
+        precondition(pane.selected == [pane.visible[9900].url])
+        print("100 browser steps near end",nav.duration(to:clock.now))
+        pane.selected = Set(pane.visible.map(\.url))
+        let read = clock.now
+        for _ in 0..<100 { precondition(w.pick.count == 10000) }
+        print("100 full selection reads",read.duration(to:clock.now))
         var usage = rusage()
         if getrusage(RUSAGE_SELF, &usage) == 0 { print("peak RSS bytes", usage.ru_maxrss) }
     }

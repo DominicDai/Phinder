@@ -3,7 +3,7 @@ import ImageIO
 import UniformTypeIdentifiers
 
 @main struct PhotoChecks {
-    @MainActor static func main() throws {
+    @MainActor static func main() async throws {
         let file = Files.fm.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
         defer { try? Files.fm.removeItem(at:file) }
         let context = CGContext(data:nil,width:1600,height:900,bitsPerComponent:8,bytesPerRow:0,
@@ -19,6 +19,10 @@ import UniformTypeIdentifiers
         precondition(CGImageDestinationFinalize(writer))
         let original = try Data(contentsOf:file)
         let info = PhotoInfo(file)!
+        let item = Item(url:file,folder:false,photo:true,video:false,date:Date(),size:original.count,name:file.lastPathComponent)
+        let details = await MediaDetails.read(item)
+        precondition(details?.resolution == "900 × 1600" && details?.frameRate == nil)
+        print("PASS photo status orientation")
         precondition(info.pixels == CGSize(width:900,height:1600))
         let labels = info.fields.map { $0.1 }
         precondition(labels.contains("Test Camera") && labels.contains("ISO 200") && labels.contains("1/125 s"))

@@ -4,7 +4,7 @@ import AVFoundation
 private struct Listing {
     var rows = [Item]()
     var media = [Item]()
-    var positions = [URL: Int]()
+    var positions = [URL: (row: Int, media: Int?)]()
     var counts = [0, 0, 0]
 
     init() {}
@@ -16,9 +16,9 @@ private struct Listing {
             if item.photo { counts[1] += 1 }
             if item.video { counts[2] += 1 }
             if filter == 1 && !item.photo || filter == 2 && !item.video { continue }
+            positions[item.url] = (rows.count, item.photo || item.video ? media.count : nil)
             rows.append(item)
             if item.photo || item.video {
-                positions[item.url] = media.count
                 media.append(item)
             }
         }
@@ -32,8 +32,23 @@ private struct Listing {
     @ObservationIgnored private var sortedBy = 0
     @ObservationIgnored private var scan: Task<[Item], Error>?
     @ObservationIgnored private var update: Task<Void, Never>?
-    private var listing = Listing()
-    var selected = Set<URL>()
+    private var listing = Listing() { didSet { cachedSelection = nil } }
+    @ObservationIgnored private var cachedSelection: [Item]?
+    var selected = Set<URL>() { didSet { cachedSelection = nil } }
+    func row(for url: URL) -> Int? { listing.positions[url]?.row }
+    var singleItem: Item? {
+        guard selected.count == 1, let url = selected.first, let i = row(for:url) else { return nil }
+        return listing.rows[i]
+    }
+    var selectedItems: [Item] {
+        let chosen = selected, rows = listing.rows
+        if chosen.isEmpty { return [] }
+        if chosen.count == 1 { return singleItem.map { [$0] } ?? [] }
+        if let cachedSelection { return cachedSelection }
+        let result = rows.filter { chosen.contains($0.url) }
+        cachedSelection = result
+        return result
+    }
     var anchor: URL?
     var filter = 0 { didSet { if oldValue != filter { resetFilter() } } }
     var sort = 0 { didSet { if oldValue != sort { rebuild() } } }
@@ -46,8 +61,8 @@ private struct Listing {
     var visible: [Item] { listing.rows }
     var media: [Item] { listing.media }
     var currentIndex: Int? {
-        if selected.count == 1, let url = selected.first { return listing.positions[url] }
-        return selected.compactMap { listing.positions[$0] }.min()
+        if selected.count == 1, let url = selected.first { return listing.positions[url]?.media }
+        return selected.compactMap { listing.positions[$0]?.media }.min()
     }
 
     private func resetFilter() {
@@ -170,12 +185,7 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
     private static var cut: (board: NSPasteboard.Name, revision: Int, urls: [URL])?
     var renameURL: URL?
     var revealURL: URL?
-    var pick: [Item] {
-        let chosen = pane.selected
-        if chosen.isEmpty { return [] }
-        if chosen.count == 1, let item = current { return [item] }
-        return pane.visible.filter { chosen.contains($0.url) }
-    }
+    var pick: [Item] { pane.selectedItems }
     var media: [Item] { pane.media }
     var current: Item? { pane.currentIndex.map { media[$0] } }
     func step(_ delta:Int) {

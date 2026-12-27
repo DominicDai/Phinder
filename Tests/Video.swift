@@ -28,6 +28,12 @@ import AVFoundation
         input.markAsFinished()
         await writer.finishWriting()
         let original = try Data(contentsOf:url)
+        let item = try Item.scan(root).first!
+        let details = await MediaDetails.read(item)
+        precondition(details?.resolution == "640 × 360" && details?.frameRate == "30 FPS")
+        let rate = MediaDetails(pixels:.zero, fps:59.94).frameRate
+        precondition(rate == "59.94 FPS" || rate == "59,94 FPS")
+        print("PASS video status resolution and fractional FPS")
         let sampler = try await VideoSampler(url:url)
         let start = try await sampler.sample(at:0)
         let middle = try await sampler.sample(at:0.5)

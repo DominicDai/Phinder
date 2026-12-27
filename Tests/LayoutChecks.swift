@@ -6,7 +6,7 @@ import SwiftUI
         let target = root.appendingPathComponent("out")
         try Files.fm.createDirectory(at: target, withIntermediateDirectories: true)
         defer { try? Files.fm.removeItem(at: root) }
-        for n in 1...5 { try Data([UInt8(n)]).write(to:root.appendingPathComponent("\(n).jpg")) }
+        for n in 1...5 { try Data(repeating:UInt8(n),count:n).write(to:root.appendingPathComponent("\(n).jpg")) }
 
         let home = Files.fm.homeDirectoryForCurrentUser
         precondition(Files.sidebarDirectory("") == home)
@@ -68,6 +68,14 @@ import SwiftUI
         p.select(files[3], modifiers: [])
         p.select(files[1], modifiers: .shift)
         precondition(p.selected == Set(files[1...3]))
+        precondition(w.pick.map(\.url) == Array(files[1...3]) && p.singleItem == nil)
+        p.sort = 2
+        while p.loading { try await Task.sleep(for:.milliseconds(1)) }
+        precondition(w.pick.map(\.url) == Array(files[1...3].reversed()))
+        p.sort = 0
+        while p.loading { try await Task.sleep(for:.milliseconds(1)) }
+        precondition(w.pick.map(\.url) == Array(files[1...3]))
+        print("PASS cached selection order after sort")
         p.select(files[0], modifiers: .command)
         precondition(p.batch(for:files[2]) == Array(files[0...3]))
         precondition(p.batch(for:files[4]) == [files[4]])

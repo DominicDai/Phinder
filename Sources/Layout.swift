@@ -60,7 +60,7 @@ extension Workspace {
 extension Pane {
     func moveSelection(by delta: Int) -> URL? {
         guard !visible.isEmpty else { return nil }
-        let current = visible.firstIndex { selected.contains($0.url) }
+        let current = selected.compactMap { row(for:$0) }.min()
         let next = current.map { min(visible.count - 1, max(0, $0 + delta)) } ?? 0
         let url = visible[next].url
         select(url, modifiers: [])
@@ -70,8 +70,8 @@ extension Pane {
     func select(_ url: URL, modifiers: NSEvent.ModifierFlags) {
         let additive = modifiers.contains(.command)
         if modifiers.contains(.shift), let anchor,
-           let start = visible.firstIndex(where: { $0.url == anchor }),
-           let end = visible.firstIndex(where: { $0.url == url }) {
+           let start = row(for:anchor),
+           let end = row(for:url) {
             let range = Set(visible[min(start,end)...max(start,end)].map(\.url))
             selected = additive ? selected.union(range) : range
         } else {
