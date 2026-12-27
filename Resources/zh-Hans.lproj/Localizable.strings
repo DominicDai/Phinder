@@ -19,7 +19,7 @@
 "New Folder" = "新建文件夹";
 "New Folder (⇧⌘N)\nCreate and name a folder here." = "新建文件夹（⇧⌘N）\n在当前目录中创建并命名一个文件夹。";
 "Compress or Merge Videos" = "视频压缩与合并";
-"Compress or Merge Videos\nChoose quality and compress individually or reorder and merge." = "视频压缩与合并\n选中视频后，选择画质逐段压缩，或调整顺序后合并。";
+"Compress or Merge Videos\nChoose quality and compress individually or reorder and merge." = "视频工作台 (⌥⌘V)\n打开队列，也可直接添加选中的视频。";
 "Rename by Capture Time" = "按拍摄时间命名";
 "Rename by Capture Time\nRename selected videos using capture time or file creation time if unavailable." = "按拍摄时间命名\n直接按拍摄时间重命名选中的视频，缺失时使用文件创建时间。";
 "Move to Trash" = "移入废纸篓";
@@ -203,3 +203,10 @@
 "Single pass · Higher CQ favors detail and generally produces larger files." = "单遍编码 · CQ 越高，通常保留更多细节，文件也越大。";
 "Source video" = "原视频";
 "Encoded preview" = "压缩预览";
+"Skipped duplicates or unsupported files." = "已跳过重复或不支持的文件。";
+"Add Videos…" = "添加视频…";
+"Drop videos here" = "拖入视频或点击添加";
+"Remove from queue" = "从队列移除，保留原文件";
+"Add files from Finder or Phinder." = "支持从访达或 Phinder 拖入多个视频。";
+"HDR requires Save As and may lose dynamic metadata." = "HDR 视频仅支持另存，可能丢失动态元数据。";
+"No audio" = "无音轨";

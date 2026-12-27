@@ -68,13 +68,13 @@ struct PairedPreview: View {
             HStack(spacing:10) {
                 VStack {
                     Text(L("Source video"))
-                    PlaybackView(player:original,sharedControls:true).background(.black)
+                    PlaybackView(player:original,sharedControls:true).background(.black).clipShape(RoundedRectangle(cornerRadius:10))
                 }
                 VStack {
                     Text(L("Encoded preview"))
-                    PlaybackView(player:output,sharedControls:true).background(.black)
+                    PlaybackView(player:output,sharedControls:true).background(.black).clipShape(RoundedRectangle(cornerRadius:10))
                 }
-            }.frame(height:height)
+            }.font(.callout.weight(.medium)).frame(height:height)
             HStack {
                 Button {
                     if playing { pause() } else { move(play:true) }
@@ -105,6 +105,7 @@ struct PairedPreview: View {
             pause()
             position = 1
         }
+        .onReceive(NotificationCenter.default.publisher(for:Workshop.hidePreview)) { _ in pause() }
         .onDisappear {
             pause()
             if let observer { output.removeTimeObserver(observer); self.observer = nil }

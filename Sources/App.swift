@@ -19,6 +19,10 @@ struct Phinder: App {
             CommandGroup(replacing: .appInfo) {
                 Button(L("About Phinder")) { About.show() }
             }
+            CommandGroup(after:.newItem) {
+                Button(L("Video Workshop")) { Workshop.shared.open() }
+                    .keyboardShortcut("v",modifiers:[.command,.option])
+            }
             CommandGroup(replacing: .undoRedo) {}
         }
         Settings { Preferences(canRestart: RestartCheck.canRestart) }
@@ -28,7 +32,7 @@ struct Phinder: App {
 
 @MainActor enum RestartCheck {
     static func canRestart() -> Bool {
-        Workspace.busyCount == 0 && !NSApp.windows.contains { $0.attachedSheet != nil }
+        !Workshop.shared.active && Workspace.busyCount == 0 && !NSApp.windows.contains { $0.attachedSheet != nil }
     }
 }
 
@@ -51,8 +55,6 @@ struct Desktop:View {
         focusFiles()
     }
     @State private var w = Workspace()
-    @AppStorage(Preference.quality) private var defaultQuality = CompressionQuality.balanced
-    @State private var exportURLs = [URL]()
     @SceneStorage("layout.v2") private var savedLayout: Data?
     @State private var restored = false
     @SceneStorage("paths") private var paths = ""
@@ -78,7 +80,6 @@ struct Desktop:View {
                 }.opacity(0).frame(width:0,height:0).clipped()
             }
         }
-        .sheet(isPresented:Binding(get:{!exportURLs.isEmpty},set:{if !$0 {exportURLs=[]}})){Export(w:w,urls:exportURLs,quality:defaultQuality.rawValue)}
         .quickLookPreview($w.quick, in: w.quick == nil ? [] : w.pane.visible.map(\.url))
         .onChange(of:w.quick) { _, url in
             if let url {
@@ -193,7 +194,7 @@ struct Desktop:View {
                     .help(L("New Folder (⇧⌘N)\nCreate and name a folder here."))
             }
             let hasVideo = w.pick.contains(where: \.video)
-            Button(L("Compress or Merge Videos"),systemImage:"film.stack"){exportURLs=w.pick.filter(\.video).map(\.url)}.disabled(!hasVideo)
+            Button(L("Compress or Merge Videos"),systemImage:"film.stack"){Workshop.shared.open(w)}
                 .help(L("Compress or Merge Videos\nChoose quality and compress individually or reorder and merge."))
             Button(L("Rename by Capture Time"),systemImage:"calendar.badge.clock"){w.stamp()}.disabled(!hasVideo)
                 .help(L("Rename by Capture Time\nRename selected videos using capture time or file creation time if unavailable."))

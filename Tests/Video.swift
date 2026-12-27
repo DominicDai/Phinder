@@ -3,6 +3,37 @@ import AVKit
 import SwiftUI
 
 @main struct VideoChecks {
+    @MainActor static func checkWorkshop(_ result:Render) async throws {
+        let queue = Workshop.shared
+        let source = result.sources[0]
+        queue.open()
+        let window = queue.window!
+        precondition(window.styleMask.contains(.resizable) && window.sheetParent == nil && queue.urls.isEmpty)
+        queue.open()
+        precondition(queue.window === window)
+        precondition(queue.add([source,source,source.deletingPathExtension().appendingPathExtension("txt")]))
+        precondition(queue.urls.count == 1)
+        window.setContentSize(CGSize(width:805,height:580))
+        try await Task.sleep(for:.milliseconds(300))
+        window.contentView?.layoutSubtreeIfNeeded()
+        queue.active = true
+        queue.present(result) {}
+        let preview = queue.preview!
+        precondition(preview !== window && preview.sheetParent == nil && preview.styleMask.contains(.resizable))
+        preview.setContentSize(CGSize(width:810,height:470))
+        preview.contentView?.layoutSubtreeIfNeeded()
+        try await Task.sleep(for:.milliseconds(200))
+        preview.performClose(nil)
+        precondition(!preview.isVisible && result.ownsOutput)
+        preview.makeKeyAndOrderFront(nil)
+        precondition(preview.isVisible)
+        queue.finishPreview()
+        queue.active = false
+        window.performClose(nil)
+        precondition(queue.window == nil && queue.urls.isEmpty && Files.fm.fileExists(atPath:source.path))
+        print("PASS independent workshop and preview, queue filtering, resize, hide and reopen")
+    }
+
     @MainActor static func checkComparison(_ source:URL, _ output:URL) async throws {
         _ = NSApplication.shared
         let players = [AVPlayer(url:source), AVPlayer(url:output)]
@@ -96,6 +127,7 @@ import SwiftUI
         let cqClip = try await Clip(custom.output)
         precondition(abs(cqClip.fps-25)<0.1)
         try await checkComparison(url,custom.output)
+        try await checkWorkshop(custom)
         for bitrate in [128000,320000] {
             let sound = root.appendingPathComponent("tone-\(bitrate).m4a")
             do {

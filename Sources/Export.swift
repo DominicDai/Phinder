@@ -1,6 +1,8 @@
 import SwiftUI
 import AVKit
 
+private func bytes(_ n:Int)->String {ByteCountFormatter.string(fromByteCount:Int64(n),countStyle:.file)}
+
 private struct OutputOptions {
     var preset:Int
     var cap = 0
@@ -14,35 +16,27 @@ private struct OutputOptions {
 }
 
 struct Export:View {
-    let w:Workspace
-    @State var urls:[URL]
+    let queue:Workshop
+    private var urls:[URL] { queue.urls }
+    @AppStorage(Preference.quality) private var defaultQuality = CompressionQuality.balanced
     @State private var merged = false
-    @State var quality: Int
     @State private var pending = [[URL]]()
     @State private var result:Render?
     @State private var job:Task<Void,Never>?
     @State private var progress = 0.0
     @State private var message = ""
-    @State private var clean = false
-    @State private var confirm = false
-    @State private var original = AVPlayer()
-    @State private var output = AVPlayer()
-    @State private var available = CGSize(width:1200,height:800)
-    private var previewHeight:CGFloat { max(200,available.height * 0.92 - 250) }
-    private var previewWidth:CGFloat { available.width * 0.94 - 48 }
-    @Environment(\.dismiss) var dismiss
-
     @State private var allowSoftware = false
     @State private var abr = false
+    @State private var items = [URL:Item]()
     @State private var clips = [URL:Clip]()
     @State private var failures = [URL:String]()
     // nil identifies the combined output, independent of clip order.
     @State private var options = [URL?:OutputOptions]()
 
-    private var groups:[[URL]] { merged ? [urls] : urls.map { [$0] } }
+    private var groups:[[URL]] { merged && !urls.isEmpty ? [urls] : urls.map { [$0] } }
     private func settings(_ group:[URL]) -> Binding<OutputOptions> {
         let key = merged ? nil : group.first
-        return Binding(get:{ options[key] ?? OutputOptions(preset:quality) },
+        return Binding(get:{ options[key] ?? OutputOptions(preset:defaultQuality.rawValue) },
                        set:{ options[key] = $0 })
     }
 
@@ -69,14 +63,14 @@ struct Export:View {
                 Picker("",selection:$merged) {
                     Text(L("Compress Individually")).tag(false)
                     Text(L("Merge and Compress")).tag(true)
-                }.labelsHidden().pickerStyle(.segmented)
+                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth:.infinity)
             }
             VStack(alignment:.leading) {
                 Text(L("Rate control")).font(.headline)
                 Picker("",selection:$abr) {
                     Text(L("Fixed quality")).tag(false)
                     Text(L("Average bitrate")).tag(true)
-                }.labelsHidden().pickerStyle(.segmented)
+                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth:.infinity)
             }
         }
     }
@@ -91,7 +85,7 @@ struct Export:View {
             let fps = Double(group.first.flatMap { clips[$0]?.fps } ?? 0)
             let target = config.wrappedValue.rate(p)
             VStack(alignment:.leading,spacing:8) {
-                Text(source + String(format:"   ·   %.2f → %.2f FPS   ·   ",fps,p.fps) + LF("Audio %.0f kbps",p.audioBps/1000))
+                Text(source + String(format:"   ·   %.2f → %.2f FPS   ·   ",fps,p.fps) + (p.audioBps > 0 ? LF("Audio %.0f kbps",p.audioBps/1000) : L("No audio")))
                     .foregroundStyle(.secondary).monospacedDigit()
                 HStack(spacing:12) {
                     Picker(L("FPS limit"),selection:config.cap) {
@@ -114,7 +108,7 @@ struct Export:View {
                         if let n = p.estimate(target) { Text("≈ " + bytes(n)).foregroundStyle(.secondary) }
                     } else {
                         Text(String(format:"CQ %.2f",config.wrappedValue.value)).monospacedDigit()
-                        Slider(value:Binding(get:{ config.wrappedValue.value },set:{ config.wrappedValue.cq=$0 }),in:0...1,step:0.01)
+                        Slider(value:Binding(get:{ config.wrappedValue.value },set:{ config.wrappedValue.cq=($0*100).rounded()/100 }),in:0...1)
                             .accessibilityLabel(L("Fixed quality"))
                     }
                     Spacer(minLength:0)
@@ -130,114 +124,232 @@ struct Export:View {
         }
     }
 
-    var body:some View {
-        VStack(alignment:.leading,spacing:12) {
-            HStack {
-                Label(L("Video Workshop"),systemImage:"film.stack").font(.title2.bold()).foregroundStyle(.primary)
+    @State private var targeted = false
+
+    private func remove(_ url:URL) {
+        queue.urls.removeAll { $0 == url }
+        items[url] = nil
+        clips[url] = nil
+        failures[url] = nil
+        options[url] = nil
+        queue.notice = ""
+    }
+
+    var body: some View {
+        @Bindable var model = queue
+        let eligible = ready
+        VStack(spacing:14) {
+            HStack(spacing:12) {
+                Image(systemName:"film.stack").font(.title2.weight(.medium))
+                    .foregroundStyle(.white).frame(width:42,height:42)
+                    .background(Color.accentColor.gradient,in:RoundedRectangle(cornerRadius:11))
+                VStack(alignment:.leading,spacing:3) {
+                    Text(L("Video Workshop")).font(.title2.bold())
+                    Text(L("HEVC · Original resolution")).foregroundStyle(.secondary).font(.callout)
+                }
                 Spacer()
-                Text(L("HEVC · Original resolution")).foregroundStyle(.secondary)
+                Button { queue.choose() } label: { Label(L("Add Videos…"),systemImage:"plus") }
+                    .controlSize(.large)
             }
-            if let result {
-                comparison(result)
-            } else if job != nil {
-                Text(pending.first?.first?.lastPathComponent ?? "")
-                ProgressView(value:progress)
-                Text(LF("Encoding · %d remaining",pending.count))
-                Button(L("Cancel Task")){ job?.cancel() }
-            } else {
-                controls
-                let eligible = ready
-                Text(abr ? L("Single pass · Estimated from duration and audio + video rates. Invalid items are skipped.") : L("Single pass · Higher CQ favors detail and generally produces larger files."))
-                    .foregroundStyle(.secondary)
-                if merged && !urls.isEmpty { details(urls).padding(12).background(.background,in:RoundedRectangle(cornerRadius:10)) }
-                List {
-                    ForEach(urls,id:\.self) { url in
-                        VStack(alignment:.leading) {
-                            Label(url.lastPathComponent,systemImage:"film").font(.headline).lineLimit(1).truncationMode(.middle)
-                            if !merged { details([url]) }
-                        }.padding(.vertical,8)
-                    }.onMove{urls.move(fromOffsets:$0,toOffset:$1)}
-                }.listStyle(.inset).frame(height:merged ? 130 : 248).clipShape(RoundedRectangle(cornerRadius:10))
-                Toggle(L("Allow software encoding if hardware is unavailable (slower)"),isOn:$allowSoftware)
-                Text(L("Drag to reorder. Review each output before confirming. HDR requires Save As and may lose dynamic metadata.")).font(.caption).foregroundStyle(.secondary)
-                HStack {
-                    Button(L("Close")){dismiss()}
-                    Spacer()
-                    Text(LF("%d ready of %d",eligible.count,groups.count))
-                    Button(L("Start")) {
-                        pending = eligible
-                        start()
+            controls.disabled(queue.active)
+            if queue.active {
+                HStack(spacing:12) {
+                    if result != nil {
+                        Image(systemName:"checkmark.circle.fill").foregroundStyle(.green)
+                        Text(pending.first?.first?.lastPathComponent ?? "").lineLimit(1)
+                        Spacer()
+                        Button(L("Encoded preview")) { queue.preview?.makeKeyAndOrderFront(nil) }.buttonStyle(.borderedProminent)
+                    } else {
+                        Text(LF("Encoding · %d remaining",pending.count))
+                        ProgressView(value:progress)
+                        Button(L("Cancel Task")) { job?.cancel() }
                     }
-                        .disabled(eligible.isEmpty || urls.contains { clips[$0] == nil && failures[$0] == nil } || (merged && urls.count<2)).buttonStyle(.borderedProminent)
+                }.padding(12).background(.quaternary,in:RoundedRectangle(cornerRadius:10))
+            } else if merged && !urls.isEmpty {
+                details(urls).padding(12).background(.background,in:RoundedRectangle(cornerRadius:10))
+            }
+            VStack(spacing:0) {
+                if !urls.isEmpty {
+                    List {
+                        ForEach(urls,id:\.self) { url in
+                            let locked = pending.contains { $0.contains(url) }
+                            VStack(alignment:.leading,spacing:7) {
+                                HStack {
+                                    if !queue.active { Image(systemName:"line.3.horizontal").foregroundStyle(.tertiary) }
+                                    if let item = items[url] {
+                                        Thumbnail(item:item).frame(width:62,height:36)
+                                            .background(.black).clipShape(RoundedRectangle(cornerRadius:5))
+                                    } else { Image(systemName:"film").foregroundStyle(.tint) }
+                                    Text(url.lastPathComponent).font(.headline).lineLimit(1).truncationMode(.middle).help(url.path)
+                                    Spacer()
+                                    if let clip = clips[url] {
+                                        Text("\(Int(clip.size.width)) × \(Int(clip.size.height))  ·  \(clip.hdr ? "HDR" : "SDR")")
+                                            .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                    }
+                                    Button { remove(url) } label:{ Image(systemName:"xmark.circle.fill").font(.title3) }
+                                        .buttonStyle(.borderless).foregroundStyle(.secondary).disabled(locked)
+                                        .help(L("Remove from queue")).accessibilityLabel(L("Remove from queue"))
+                                }
+                                if !merged { details([url]).disabled(locked) }
+                            }.padding(.vertical,7)
+                        }.onMove(perform:queue.active ? nil : { model.urls.move(fromOffsets:$0,toOffset:$1) })
+                    }.listStyle(.inset)
+                    Divider()
                 }
+                VStack(spacing:10) {
+                    if urls.isEmpty {
+                        Image(systemName:"tray.and.arrow.down").font(.system(size:38,weight:.light)).foregroundStyle(.tint)
+                    }
+                    Text(L("Drop videos here")).font(urls.isEmpty ? .title3.bold() : .callout)
+                    if urls.isEmpty { Text(L("Add files from Finder or Phinder.")).foregroundStyle(.secondary) }
+                }.frame(maxWidth:.infinity,maxHeight:urls.isEmpty ? .infinity : 38)
+                .contentShape(Rectangle()).onTapGesture { queue.choose() }
             }
-            if !message.isEmpty {Text(message).foregroundStyle(.orange).textSelection(.enabled)}
-        }.padding(24).frame(width:result == nil ? 800 : previewWidth + 48).interactiveDismissDisabled()
-        .task {
-            for url in urls {
-                if Task.isCancelled { return }
-                do { clips[url] = try await Clip(url) }
-                catch { failures[url] = error.localizedDescription }
+            .background(Color(nsColor:.controlBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(targeted ? Color.accentColor : Color.secondary.opacity(0.22),lineWidth:targeted ? 2 : 1))
+            .dropDestination(for:FileDrag.self) { items,_ in
+                queue.add(items.flatMap(\.urls))
+            } isTargeted:{ targeted = $0 }
+            if !message.isEmpty || !queue.notice.isEmpty {
+                Text(message.isEmpty ? queue.notice : message).foregroundStyle(.orange).lineLimit(2).textSelection(.enabled)
             }
-        }
-        .confirmationDialog(L("Move these originals to the Trash?"),isPresented:$confirm) {
-            Button(L("Move to Trash"),role:.destructive) {
-                guard let result, result.unchanged() else {message=L("Original changed and was preserved.");return}
-                w.perform(.trash,result.sources)
-                end()
-            }
-            Button(L("Keep Originals"),role:.cancel){end()}
-        } message:{Text(urls.map(\.lastPathComponent).joined(separator:"\n"))}
-    }
-    func comparison(_ r:Render)->some View {
-        VStack(alignment:.leading) {
-            if merged {
-                let width = min(previewWidth,previewHeight * 16 / 9)
-                PlaybackView(player:output)
-                    .frame(width:width,height:width * 9 / 16)
-                    .background(.black).frame(maxWidth:.infinity)
-            } else {
-                PairedPreview(original:original,output:output,height:previewHeight)
-                    .id(r.output)
-            }
-            Text("\(Int(r.size.width)) × \(Int(r.size.height)) · \(r.hdr ? "HDR":"SDR") · " + LF("Original %@ → Output %@",bytes(r.originalBytes),bytes(r.bytes)))
-            Text(r.bytes>=r.originalBytes ? L("Output is no smaller. Keep the original.") : LF("Estimated savings: %@ (%d%%)",bytes(r.originalBytes-r.bytes),Int(100-r.bytes*100/max(1,r.originalBytes))))
             HStack {
-                if clean {
-                    Button(L("Keep Originals")){end()}
-                    Button(L("Choose Originals to Trash…")){confirm=true}.disabled(r.hdr)
-                } else {
-                    Button(L("Discard Output")){next()}
-                    Spacer()
-                    Button(L("Save As…")){save(r)}
-                    if !merged {
-                        Button(L("Replace Original")){replace(r)}
-                            .disabled(r.hdr || !["mov","mp4"].contains(r.sources[0].pathExtension.lowercased()) || r.bytes>=r.originalBytes)
-                    }
-                }
+                Toggle(L("Allow software encoding if hardware is unavailable (slower)"),isOn:$allowSoftware)
+                    .controlSize(.small).disabled(queue.active)
+                Spacer()
+                Text(LF("%d ready of %d",eligible.count,groups.count)).foregroundStyle(.secondary).monospacedDigit()
+                Button(L("Start")) {
+                    pending = eligible
+                    queue.active = true
+                    start()
+                }.buttonStyle(.borderedProminent).controlSize(.large)
+                    .disabled(queue.active || eligible.isEmpty || urls.contains { clips[$0] == nil && failures[$0] == nil } || (merged && urls.count<2))
+            }
+            Text(merged ? L("Drag to reorder. Review each output before confirming. HDR requires Save As and may lose dynamic metadata.") :
+                abr ? L("Single pass · Estimated from duration and audio + video rates. Invalid items are skipped.") : L("Single pass · Higher CQ favors detail and generally produces larger files."))
+                .foregroundStyle(.secondary).font(.caption).frame(maxWidth:.infinity,alignment:.leading)
+        }.padding(20)
+        .task(id:urls) {
+            for url in urls where clips[url] == nil && failures[url] == nil {
+                if Task.isCancelled { return }
+                do {
+                    let clip = try await Clip(url)
+                    guard !Task.isCancelled else { return }
+                    let info = try? url.resourceValues(forKeys:[.fileSizeKey,.contentModificationDateKey])
+                    items[url] = Item(url:url,folder:false,photo:false,video:true,
+                                      date:info?.contentModificationDate ?? .distantPast,
+                                      size:info?.fileSize ?? 0,name:url.lastPathComponent)
+                    clips[url] = clip
+                } catch { if !Task.isCancelled { failures[url] = error.localizedDescription } }
             }
         }
     }
-    func bytes(_ n:Int)->String {ByteCountFormatter.string(fromByteCount:Int64(n),countStyle:.file)}
     func start(){
-        guard let group=pending.first else { dismiss();return }
+        guard let group=pending.first else { queue.active=false;return }
         message="";progress=0
         job = Task {
             do {
                 let config = settings(group).wrappedValue
                 let target = abr ? config.rate(try plan(group)) : nil
                 let rendered = try await Encoder.run(group,quality:config.preset,cap:config.cap,cq:config.value,mbps:target,allowSoftware:allowSoftware){value in Task { @MainActor in progress=value }}
-                if let screen = NSApp.keyWindow?.screen ?? NSScreen.main { available = screen.visibleFrame.size }
-                result=rendered
-                output.replaceCurrentItem(with:AVPlayerItem(url:rendered.output))
-                if !merged { original.replaceCurrentItem(with:AVPlayerItem(url:group[0]));original.isMuted=true }
+                result = rendered
+                queue.present(rendered) {
+                    guard result?.output == rendered.output else { return }
+                    queue.finishPreview()
+                    result = nil
+                    pending.removeFirst()
+                    for url in group { remove(url) }
+                    start()
+                }
             } catch {
                 message=Task.isCancelled ? L("Canceled. Originals unchanged.") : error.localizedDescription
-                urls=pending.flatMap{$0}
+                pending.removeAll(); queue.active=false
             }
             job=nil
         }
     }
+}
+
+struct OutputPreview:View {
+    let w:Workspace
+    let r:Render
+    let finished:() -> Void
+    private var merged:Bool { r.sources.count > 1 }
+    @State private var message = ""
+    @State private var clean = false
+    @State private var confirm = false
+    @State private var original = AVPlayer()
+    @State private var output = AVPlayer()
+
+    var body:some View {
+        VStack(spacing:14) {
+            HStack(spacing:10) {
+                Image(systemName:"checkmark.circle.fill").foregroundStyle(.green).font(.title2)
+                Text(L("Encoded preview")).font(.headline)
+                Spacer()
+                Text("HEVC   ·   \(Int(r.size.width)) × \(Int(r.size.height))   ·   \(r.hdr ? "HDR":"SDR")")
+                    .foregroundStyle(.secondary).monospacedDigit()
+            }
+            GeometryReader { proxy in
+                if merged {
+                    let width = min(proxy.size.width,proxy.size.height * 16 / 9)
+                    PlaybackView(player:output).frame(width:width,height:width * 9 / 16)
+                        .background(.black).clipShape(RoundedRectangle(cornerRadius:10))
+                        .frame(maxWidth:.infinity,maxHeight:.infinity)
+                } else {
+                    PairedPreview(original:original,output:output,height:max(100,proxy.size.height-40))
+                }
+            }
+            HStack {
+                Text(LF("Original %@ → Output %@",bytes(r.originalBytes),bytes(r.bytes))).monospacedDigit()
+                Spacer()
+                if r.bytes >= r.originalBytes {
+                    Text(L("Output is no smaller. Keep the original.")).foregroundStyle(.orange)
+                } else {
+                    Text(LF("Estimated savings: %@ (%d%%)",bytes(r.originalBytes-r.bytes),Int(100-r.bytes*100/max(1,r.originalBytes))))
+                        .foregroundStyle(.green).fontWeight(.medium)
+                }
+            }
+            if r.hdr { Text(L("HDR requires Save As and may lose dynamic metadata.")).foregroundStyle(.orange) }
+            if !message.isEmpty { Text(message).foregroundStyle(.secondary).lineLimit(2).textSelection(.enabled) }
+            Divider()
+            HStack {
+                if clean {
+                    Button(L("Keep Originals")){next()}.buttonStyle(.borderedProminent)
+                    Spacer()
+                    Button(L("Choose Originals to Trash…")){confirm=true}.disabled(r.hdr || w.busy)
+                } else {
+                    Button(L("Discard Output")){next()}
+                    Spacer()
+                    if !merged {
+                        Button(L("Replace Original")){replace(r)}
+                            .disabled(r.hdr || !["mov","mp4"].contains(r.sources[0].pathExtension.lowercased()) || r.bytes>=r.originalBytes)
+                    }
+                    Button(L("Save As…")){save(r)}.buttonStyle(.borderedProminent)
+                }
+            }.controlSize(.large)
+        }.padding(18)
+        .onAppear {
+            guard output.currentItem == nil else { return }
+            output.replaceCurrentItem(with:AVPlayerItem(url:r.output))
+            if !merged { original.replaceCurrentItem(with:AVPlayerItem(url:r.sources[0])); original.isMuted=true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for:Workshop.hidePreview)) { event in
+            if event.object as? NSWindow === Workshop.shared.preview {
+                original.pause(); output.pause()
+            }
+        }
+        .confirmationDialog(L("Move these originals to the Trash?"),isPresented:$confirm) {
+            Button(L("Move to Trash"),role:.destructive) {
+                guard r.unchanged(), !w.busy else {message=L("Original changed and was preserved.");return}
+                w.perform(.trash,r.sources)
+                next()
+            }
+            Button(L("Keep Originals"),role:.cancel){next()}
+        } message:{Text(r.sources.map(\.lastPathComponent).joined(separator:"\n"))}
+    }
+
     func save(_ r:Render){
         let dialog=NSSavePanel()
         dialog.nameFieldStringValue = (merged ? L("Merged") : r.sources[0].deletingPathExtension().lastPathComponent+"-HEVC")+"."+r.output.pathExtension
@@ -274,10 +386,7 @@ struct Export:View {
     func next(){
         original.pause();output.pause()
         original.replaceCurrentItem(with:nil);output.replaceCurrentItem(with:nil)
-        if let result, result.ownsOutput { try? Files.fm.removeItem(at:result.output) }
-        result=nil
-        pending.removeFirst()
-        start()
+        if r.ownsOutput { try? Files.fm.removeItem(at:r.output) }
+        finished()
     }
-    func end(){next()}
 }

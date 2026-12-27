@@ -19,7 +19,7 @@
 "New Folder" = "New Folder";
 "New Folder (⇧⌘N)\nCreate and name a folder here." = "New Folder (⇧⌘N)\nCreate and name a folder here.";
 "Compress or Merge Videos" = "Compress or Merge Videos";
-"Compress or Merge Videos\nChoose quality and compress individually or reorder and merge." = "Compress or Merge Videos\nChoose quality and compress individually or reorder and merge.";
+"Compress or Merge Videos\nChoose quality and compress individually or reorder and merge." = "Video Workshop (⌥⌘V)\nOpen the queue or add selected videos.";
 "Rename by Capture Time" = "Rename by Capture Time";
 "Rename by Capture Time\nRename selected videos using capture time or file creation time if unavailable." = "Rename by Capture Time\nRename selected videos using capture time or file creation time if unavailable.";
 "Move to Trash" = "Move to Trash";
@@ -203,3 +203,10 @@
 "Single pass · Higher CQ favors detail and generally produces larger files." = "Single pass · Higher CQ favors detail and generally produces larger files.";
 "Source video" = "Source video";
 "Encoded preview" = "Encoded preview";
+"Skipped duplicates or unsupported files." = "Skipped duplicates or unsupported files.";
+"Add Videos…" = "Add Videos…";
+"Drop videos here" = "Drop videos here";
+"Remove from queue" = "Remove from queue";
+"Add files from Finder or Phinder." = "Add files from Finder or Phinder.";
+"HDR requires Save As and may lose dynamic metadata." = "HDR requires Save As and may lose dynamic metadata.";
+"No audio" = "No audio";
