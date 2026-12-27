@@ -215,3 +215,8 @@
 "First clip determines container." = "First clip determines container.";
 "Size is estimated." = "Size is estimated.";
 "Higher CQ retains more detail." = "Higher CQ retains more detail.";
+"New Window" = "New Window";
+"Cannot verify file identity." = "Cannot verify file identity.";
+"A folder was unavailable. Opened Home instead." = "A folder was unavailable. Opened Home instead.";
+"Reopen windows on launch" = "Reopen windows on launch";
+"Turn off to clear saved windows and start in Home." = "Turn off to clear saved windows and start in Home.";

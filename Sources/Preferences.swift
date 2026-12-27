@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum Preference {
+    static let reopen = "browser.reopen"
     static let counts = "browser.showFilterCounts"
     static let hover = "browser.videoHover"
     static let quality = "export.defaultQuality"
@@ -20,6 +21,8 @@ enum CompressionQuality: Int, CaseIterable {
 
 struct Preferences: View {
     let canRestart: @MainActor () -> Bool
+    var saveSession: @MainActor () -> Void = {}
+    @AppStorage(Preference.reopen) private var reopen = true
     @AppStorage(Preference.counts) private var counts = true
     @AppStorage(Preference.hover) private var hover = true
     @AppStorage(Preference.quality) private var quality = CompressionQuality.balanced
@@ -40,6 +43,8 @@ struct Preferences: View {
             }
             Divider()
             Text(L("Browsing")).font(.headline)
+            Toggle(L("Reopen windows on launch"),isOn:$reopen)
+                .help(L("Turn off to clear saved windows and start in Home."))
             Toggle(L("Show file counts in filters"), isOn: $counts)
             Toggle(L("Preview videos on hover"), isOn: $hover)
             Divider()
@@ -53,17 +58,20 @@ struct Preferences: View {
             Divider()
             Button(L("Restore Defaults")) {
                 language = "en"
+                reopen = true
                 counts = true
                 hover = true
                 quality = .balanced
             }
-            .disabled(language == "en" && counts && hover && quality == .balanced)
+            .disabled(language == "en" && reopen && counts && hover && quality == .balanced)
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .toggleStyle(.checkbox)
-        .padding(18)
+        .controlSize(.regular)
+        .padding(.horizontal,18).padding(.vertical,14)
         .frame(width: 260)
         .fixedSize(horizontal: false, vertical: true)
+        .onChange(of:reopen) { saveSession() }
         .onChange(of: language) {
             Language.select(language)
             prompt = language != Language.current
@@ -83,6 +91,7 @@ struct Preferences: View {
                 error = L("Finish active tasks and close sheets before restarting.")
                 return
             }
+            saveSession()
             let config = NSWorkspace.OpenConfiguration()
             config.createsNewApplicationInstance = true
             NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { app, failure in

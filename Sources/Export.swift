@@ -216,7 +216,7 @@ struct Export:View {
                 queue.add(items.flatMap(\.urls))
             } isTargeted:{ targeted = $0 }
             if !message.isEmpty || !queue.notice.isEmpty {
-                Text(message.isEmpty ? queue.notice : message).foregroundStyle(.orange).lineLimit(2).textSelection(.enabled)
+                Label(message.isEmpty ? queue.notice : message,systemImage:"exclamationmark.triangle").font(.callout).foregroundStyle(.orange).lineLimit(2).textSelection(.enabled).help(message.isEmpty ? queue.notice : message)
             }
             HStack {
                 Toggle(L("Allow software encoding if hardware is unavailable (slower)"),isOn:$allowSoftware)
@@ -289,7 +289,7 @@ struct OutputPreview:View {
     @State private var output = AVPlayer()
 
     var body:some View {
-        VStack(spacing:14) {
+        VStack(spacing:12) {
             HStack(spacing:10) {
                 Image(systemName:"checkmark.circle.fill").foregroundStyle(.green).font(.title2)
                 Text(L("Encoded preview")).font(.headline)
@@ -318,7 +318,7 @@ struct OutputPreview:View {
                 }
             }
             if r.hdr { Text(L("HDR requires Save As and may lose dynamic metadata.")).foregroundStyle(.orange) }
-            if !message.isEmpty { Text(message).foregroundStyle(.secondary).lineLimit(2).textSelection(.enabled) }
+            if !message.isEmpty { Text(message).font(.callout).foregroundStyle(.secondary).lineLimit(2).textSelection(.enabled).help(message) }
             Divider()
             HStack {
                 if clean {
@@ -335,7 +335,7 @@ struct OutputPreview:View {
                     Button(L("Save As…")){save(r)}.buttonStyle(.borderedProminent)
                 }
             }.controlSize(.large)
-        }.padding(18)
+        }.padding(.horizontal,18).padding(.vertical,14)
         .onAppear {
             guard output.currentItem == nil else { return }
             output.replaceCurrentItem(with:AVPlayerItem(url:r.output))

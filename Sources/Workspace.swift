@@ -106,7 +106,9 @@ private struct Listing {
         }
     }
 
+    @ObservationIgnored var onRestoreFailure:(()->Void)?
     func open(_ destination:URL, history:Bool = true) {
+        onRestoreFailure = nil
         let url = destination.navigationDirectory
         if history && dir != url { back.append(dir); forward.removeAll() }
         dir = url
@@ -151,6 +153,8 @@ private struct Listing {
             let result = await worker.result
             guard let self, !worker.isCancelled else { return }
             self.scan = nil
+            let fallback = self.onRestoreFailure
+            self.onRestoreFailure = nil
             switch result {
             case .success(let items):
                 self.sorted = items
@@ -158,6 +162,11 @@ private struct Listing {
                 self.error = ""
                 self.rebuild()
             case .failure(let error):
+                if let fallback, self.dir != Files.fm.homeDirectoryForCurrentUser {
+                    self.open(Files.fm.homeDirectoryForCurrentUser,history:false)
+                    fallback()
+                    return
+                }
                 self.error = error.localizedDescription
                 self.sorted = []
                 self.listing = Listing()

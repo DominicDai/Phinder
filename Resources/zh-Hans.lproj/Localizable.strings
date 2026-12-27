@@ -215,3 +215,8 @@
 "First clip determines container." = "封装格式跟随首段视频。";
 "Size is estimated." = "文件大小为估算值。";
 "Higher CQ retains more detail." = "CQ 越高，通常保留更多细节。";
+"New Window" = "新建窗口";
+"Cannot verify file identity." = "无法核实文件身份，操作已停止。";
+"A folder was unavailable. Opened Home instead." = "有目录无法访问，已在对应面板打开个人目录。";
+"Reopen windows on launch" = "启动时恢复上次窗口";
+"Turn off to clear saved windows and start in Home." = "关闭后清除窗口记录，下次启动打开个人目录。";

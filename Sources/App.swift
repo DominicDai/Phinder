@@ -11,11 +11,14 @@ import AVKit
 
 struct Phinder: App {
     var body:some Scene {
-        WindowGroup {
-            Desktop().environment(\.locale, Locale(identifier: Language.current))
+        WindowGroup(id:"browser",for:UUID.self) { value in
+            Desktop(requested:value.wrappedValue).environment(\.locale, Locale(identifier: Language.current))
                 .frame(minWidth:870,minHeight:570)
         }.defaultSize(width:1160,height:750)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.presented)
         .commands {
+            NewBrowserCommand()
             CommandGroup(replacing: .appInfo) {
                 Button(L("About Phinder")) { About.show() }
             }
@@ -25,7 +28,7 @@ struct Phinder: App {
             }
             CommandGroup(replacing: .undoRedo) {}
         }
-        Settings { Preferences(canRestart: RestartCheck.canRestart) }
+        Settings { Preferences(canRestart: RestartCheck.canRestart,saveSession:BrowserSession.shared.flush) }
             .windowResizability(.contentSize)
     }
 }
@@ -41,7 +44,20 @@ enum BrowserFocus: Hashable {
     case search
 }
 
+private struct NewBrowserCommand: Commands {
+    @Environment(\.openWindow) private var open
+    var body:some Commands {
+        CommandGroup(replacing:.newItem) {
+            Button(L("New Window")) { open(id:"browser",value:UUID()) }.keyboardShortcut("n")
+        }
+    }
+}
+
 struct Desktop:View {
+    let requested:UUID?
+    @Environment(\.openWindow) private var open
+    @State private var sessionID:UUID?
+
     @FocusState private var focus: BrowserFocus?
     @State private var searchOpen = false
     private var editing: Bool { w.renameURL != nil || focus == .search || !prompt.isEmpty }
@@ -55,16 +71,18 @@ struct Desktop:View {
         focusFiles()
     }
     @State private var w = Workspace()
-    @SceneStorage("layout.v2") private var savedLayout: Data?
-    @State private var restored = false
-    @SceneStorage("paths") private var paths = ""
-    @SceneStorage("panels") private var panels = 1
     @AppStorage("favorites") private var favorites = ""
     @State private var prompt = ""; @State private var name = ""
     @State private var cloud = [URL]()
     var body:some View {
         @Bindable var w = w
-        content
+        Group {
+            if let sessionID {
+                content.background(BrowserWindowReader { window in
+                    BrowserSession.shared.attach(window,id:sessionID,layout:w.layout)
+                })
+            } else { Color.clear }
+        }
         .disabled(w.busy)
         .navigationTitle("Phinder")
         .task { cloud = await Task.detached(priority:.utility) { Files.cloudFolders() }.value }
@@ -101,18 +119,22 @@ struct Desktop:View {
         }
         .alert(L("Notice"),isPresented:Binding(get:{!w.message.isEmpty},set:{if !$0 {w.message=""}})) { Button(L("OK")){} } message:{Text(w.message)}
         .onAppear {
-            guard !restored else { return }
-            restored = true
-            defer { w.panes.prefix(w.count).forEach { $0.loadIfNeeded() }; focusFiles() }
-            if let savedLayout, let layout = try? JSONDecoder().decode(Layout.self, from: savedLayout) {
-                w.restore(layout)
-                return
+            guard sessionID == nil else { return }
+            let saved = BrowserSession.shared.begin(requested) { id in
+                DispatchQueue.main.async { open(id:"browser",value:id) }
             }
-            w.count = min(6, max(1, panels))
-            for (p,path) in zip(w.panes,paths.components(separatedBy:"\n")) where !path.isEmpty { p.dir = URL(fileURLWithPath:path) }
+            if let saved {
+                w.restore(saved.layout)
+                for pane in w.panes.prefix(w.count) {
+                    pane.onRestoreFailure = { [weak w] in w?.message = L("A folder was unavailable. Opened Home instead.") }
+                }
+            }
+            sessionID = saved?.id ?? requested ?? UUID()
+            w.panes.prefix(w.count).forEach { $0.loadIfNeeded() }
+            focusFiles()
         }
-        .onChange(of: w.layout) { _, layout in
-            if restored { savedLayout = try? JSONEncoder().encode(layout) }
+        .onChange(of:w.layout) { _,layout in
+            if let sessionID { BrowserSession.shared.update(sessionID,layout) }
         }
         .onReceive(NotificationCenter.default.publisher(for:.changedFiles)) { notification in
             Task { await w.refreshAffected(notification) }
@@ -178,7 +200,7 @@ struct Desktop:View {
                     .help(L("Open Folder (⌘O)\nChoose a folder for this pane."))
                 Menu {
                     ForEach(1...6,id:\.self) { n in
-                        Button(n == 1 ? L("1 Pane") : LF("%d Panes",n)) { w.active = min(w.active,n-1); w.count = n; panels = n }
+                        Button(n == 1 ? L("1 Pane") : LF("%d Panes",n)) { w.active = min(w.active,n-1); w.count = n }
                             .keyboardShortcut(KeyEquivalent(Character(String(n))))
                     }
                 } label: {
@@ -262,8 +284,8 @@ struct Browser:View {
                 files(viewport.size)
             }.overlay {
                 if p.loading { DelayedProgress() }
-                else if !p.error.isEmpty { Text(p.error).padding() }
-                else if entries.isEmpty { Text(L("No Items")).foregroundStyle(.secondary) }
+                else if !p.error.isEmpty { Label(p.error,systemImage:"exclamationmark.triangle").font(.callout).foregroundStyle(.secondary).padding(12) }
+                else if entries.isEmpty { Text(L("No Items")).font(.callout).foregroundStyle(.secondary) }
             }
             Divider()
             HStack {

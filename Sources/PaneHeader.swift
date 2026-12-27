@@ -11,7 +11,7 @@ struct PaneHeader: View {
     var body: some View {
         GeometryReader { geometry in
             let width = geometry.size.width
-            HStack(spacing: width < 400 ? 5 : 9) {
+            HStack(spacing: width < 400 ? 5 : 8) {
                 if width >= 360 {
                     navigation
                     Divider().frame(height: 15)
@@ -81,7 +81,7 @@ struct PaneHeader: View {
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(L("Sort, paths and pane options"))
             }
             .buttonStyle(.borderless).controlSize(.small)
-            .frame(height:36).padding(.horizontal,9)
+            .frame(height:36).padding(.horizontal,8)
         }.frame(height:36)
     }
 

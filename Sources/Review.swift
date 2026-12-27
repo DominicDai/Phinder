@@ -10,19 +10,21 @@ struct Review:View {
                     Button(L("Back to Browser"),systemImage:"chevron.left"){w.reviewing=false}.keyboardShortcut(.cancelAction)
                     Spacer()
                     Text(w.current?.name ?? L("Nothing to Preview"))
+                        .font(.headline).lineLimit(1).truncationMode(.middle)
+                        .help(w.current?.url.path ?? "")
                     if let index = w.pane.currentIndex {
                         Text("\(index + 1) / \(w.media.count)").monospacedDigit().foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button(L("Archive"),systemImage:"sidebar.right"){w.archive.toggle()}
-                }.padding()
+                }.controlSize(.regular).padding(.horizontal,18).padding(.vertical,12)
                 Group {
                     if let item = w.current {
                         if item.video { PlaybackView(player:player) }
                         else { PhotoView(item:item) { w.preview() }.id(item) }
                     } else {Text(L("Review Complete"))}
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
-                HStack {
+                HStack(spacing:12) {
                     Button(L("Previous"),systemImage:"chevron.left"){w.step(-1)}.keyboardShortcut(.leftArrow,modifiers:[])
                     Button(L("Quick Look")){w.preview()}.keyboardShortcut(.space,modifiers:[])
                     Button(L("Next"),systemImage:"chevron.right"){w.step(1)}.keyboardShortcut(.rightArrow,modifiers:[])
@@ -48,7 +50,7 @@ struct Review:View {
                     }
                     Button(L("Choose Folder…")){if let url=w.choose(){w.perform(.move(url))}}
                     Spacer()
-                }.padding().frame(minWidth:160,idealWidth:210)
+                }.controlSize(.regular).padding(.horizontal,18).padding(.vertical,12).frame(minWidth:160,idealWidth:210)
             }
         }.task(id:w.current){
             player.pause()
