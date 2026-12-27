@@ -252,6 +252,7 @@ struct Browser:View {
     @AppStorage(Preference.hover) private var hoverEnabled = true
     @State private var over = false
     @State private var info: Item?
+    @State private var visibleRows = Set<URL>()
     var body:some View {
         let entries = p.visible
         VStack(spacing:0) {
@@ -295,10 +296,11 @@ struct Browser:View {
             ScrollView {
                 LazyVGrid(columns:p.grid ? [GridItem(.adaptive(minimum:p.width))] : [GridItem(.flexible())],spacing:5) {
                     ForEach(p.visible){ item in cell(item) }
-                }.padding(8)
+                }.scrollTargetLayout().padding(8)
                 .frame(maxWidth:.infinity,minHeight:size.height,alignment:.top)
                 .modifier(Marquee(pane:p,activate:activate))
             }
+            .onScrollTargetVisibilityChange(idType:URL.self,threshold:0.99) { visibleRows = Set($0) }
             .focusable().focusEffectDisabled()
             .focused(focus,equals:.files(ObjectIdentifier(p)))
             .onChange(of:p.selected) {
@@ -306,7 +308,7 @@ struct Browser:View {
             }
             .onKeyPress(.return) {
                 guard w.active == index, p.selected.count == 1, let url = p.selected.first, w.renameURL == nil else { return .ignored }
-                reader.scrollTo(url)
+                if !visibleRows.contains(url) { reader.scrollTo(url) }
                 w.renameURL = url
                 return .handled
             }
@@ -347,29 +349,29 @@ struct Browser:View {
         return .handled
     }
 
-    @ViewBuilder func cell(_ item:Item)->some View {
-        if w.active == index && w.renameURL == item.url {
-            let layout = p.grid ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
-            layout {
-                Thumbnail(item:item).frame(width:p.grid ? p.width*0.86:24,height:p.grid ? p.width*0.65:24)
-                Text(item.name).lineLimit(1).font(.callout).hidden()
-                    .frame(maxWidth:.infinity)
-                    .overlay { RenameField(item:item,w:w).frame(height:20) }
-            }.padding(5).frame(maxWidth:.infinity)
-        } else {
-            fileCell(item)
-        }
+    private func cell(_ item:Item) -> some View {
+        let editing = w.active == index && w.renameURL == item.url
+        return fileCell(item,editing:editing)
+            .allowsHitTesting(!editing)
+            .overlay(alignment:p.grid ? .bottom : .center) {
+                if editing {
+                    RenameField(item:item,w:w)
+                        .frame(height:RenameField.height)
+                        .padding(.leading,p.grid ? 2 : 34)
+                        .padding(.trailing,2)
+                }
+            }
     }
 
-    private func fileCell(_ item: Item) -> some View {
-        let layout = p.grid ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+    private func fileCell(_ item:Item,editing:Bool) -> some View {
+        let layout = p.grid ? AnyLayout(VStackLayout(spacing:8)) : AnyLayout(HStackLayout(spacing:8))
         return layout {
             Group {
                 if item.video && p.grid && hoverEnabled { VideoHover(item:item) }
                 else { Thumbnail(item:item) }
             }.frame(width:p.grid ? p.width*0.86:24,height:p.grid ? p.width*0.65:24)
-            Text(item.name).lineLimit(1).truncationMode(.middle).font(.callout)
-            if !p.grid { Spacer(); if !item.folder {Text(ByteCountFormatter.string(fromByteCount:Int64(item.size),countStyle:.file)).foregroundStyle(.secondary).font(.caption)} }
+            Text(item.name).lineLimit(1).truncationMode(.middle).font(.callout).opacity(editing ? 0 : 1)
+            if !p.grid { Spacer(); if !item.folder {Text(ByteCountFormatter.string(fromByteCount:Int64(item.size),countStyle:.file)).foregroundStyle(.secondary).font(.caption).opacity(editing ? 0 : 1)} }
         }.padding(5).frame(maxWidth:.infinity)
         .background(p.selected.contains(item.url) ? Color.accentColor.opacity(0.23) : Color.clear,in:RoundedRectangle(cornerRadius:7))
         .contentShape(Rectangle())

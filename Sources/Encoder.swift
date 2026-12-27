@@ -67,6 +67,10 @@ struct Render {
 }
 
 enum Encoder {
+    static func outputExtension(for source:URL) -> String {
+        source.pathExtension.lowercased() == "mp4" ? "mp4" : "mov"
+    }
+
     static func run(_ urls:[URL],quality:Int,cap:Int = 0,cq:Double? = nil,mbps:Double? = nil,allowSoftware:Bool = false,progress:@escaping @Sendable (Double)->Void) async throws -> Render {
         let dates = try urls.map { url in
             guard let date = try url.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate else {throw Problem(L("Cannot verify the original modification date."))}
@@ -109,7 +113,7 @@ enum Encoder {
         let pixels = first.hdr ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         let vo = AVAssetReaderVideoCompositionOutput(videoTracks:[v],videoSettings:[kCVPixelBufferPixelFormatTypeKey as String:pixels])
         vo.videoComposition = composition
-        let ext = first.url.pathExtension.lowercased() == "mp4" ? "mp4":"mov"
+        let ext = outputExtension(for:first.url)
         let out = first.url.deletingLastPathComponent().appendingPathComponent("Phinder-"+UUID().uuidString+".pending."+ext)
         let writer = try AVAssetWriter(outputURL:out,fileType:ext == "mov" ? .mov:.mp4)
         var done = false

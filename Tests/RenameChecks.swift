@@ -18,7 +18,7 @@ import SwiftUI
             let item = w.pane.visible.first { $0.name == name }!
             w.pane.selected = [item.url]
             w.renameURL = item.url
-            let host = NSHostingView(rootView: RenameField(item:item,w:w))
+            let host = NSHostingView(rootView: RenameField(item:item,w:w).frame(height:RenameField.height))
             window.contentView = host
             host.layoutSubtreeIfNeeded()
             for _ in 0..<50 {
@@ -26,6 +26,12 @@ import SwiftUI
                 try await Task.sleep(for:.milliseconds(10))
             }
             guard let editor = window.firstResponder as? NSTextView else { fatalError("no focus") }
+            func findField(_ view:NSView) -> RenameField.Editor? {
+                if let field = view as? RenameField.Editor { return field }
+                return view.subviews.lazy.compactMap { findField($0) }.first
+            }
+            guard let field = findField(host) else { fatalError("missing rename field") }
+            precondition(field.frame.height == RenameField.height)
             let selected = (editor.string as NSString).substring(with:editor.selectedRange())
             precondition(selected == (folder ? name : "雪山📷.2026"))
             editor.insertText("Updated", replacementRange:editor.selectedRange())

@@ -209,3 +209,9 @@
 "Add files from Finder or Phinder." = "Add files from Finder or Phinder.";
 "HDR requires Save As and may lose dynamic metadata." = "HDR requires Save As and may lose dynamic metadata.";
 "No audio" = "No audio";
+"ABR · Single pass" = "ABR · Single pass";
+"CQ · Single pass" = "CQ · Single pass";
+"Original resolution" = "Original resolution";
+"First clip determines container." = "First clip determines container.";
+"Size is estimated." = "Size is estimated.";
+"Higher CQ retains more detail." = "Higher CQ retains more detail.";

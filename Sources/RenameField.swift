@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RenameField: NSViewRepresentable {
+    static let height:CGFloat = 26
     let item: Item
     let w: Workspace
 
@@ -14,7 +15,7 @@ struct RenameField: NSViewRepresentable {
         }
 
         func focusName() {
-            // Wait until SwiftUI has finished replacing the file cell and routing Return.
+            // Wait for SwiftUI to mount the overlay and finish routing Return.
             DispatchQueue.main.async { [weak self] in
                 guard let self, let owner, owner.w.renameURL == owner.item.url,
                       let window, window.makeFirstResponder(self),
@@ -49,11 +50,18 @@ struct RenameField: NSViewRepresentable {
         field.stringValue = item.name
         field.isEditable = true
         field.usesSingleLineMode = true
+        field.controlSize = .large
+        field.font = .systemFont(ofSize:14)
         field.bezelStyle = .roundedBezel
         field.delegate = field
         field.setContentCompressionResistancePriority(.defaultLow, for:.horizontal)
         field.setAccessibilityLabel(L("Name"))
         return field
+    }
+
+    func sizeThatFits(_ proposal:ProposedViewSize, nsView:Editor, context:Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite else { return nil }
+        return CGSize(width:width,height:Self.height)
     }
 
     func updateNSView(_ field: Editor, context: Context) {

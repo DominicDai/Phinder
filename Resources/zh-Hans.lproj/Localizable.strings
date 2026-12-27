@@ -209,3 +209,9 @@
 "Add files from Finder or Phinder." = "支持从访达或 Phinder 拖入多个视频。";
 "HDR requires Save As and may lose dynamic metadata." = "HDR 视频仅支持另存，可能丢失动态元数据。";
 "No audio" = "无音轨";
+"ABR · Single pass" = "ABR 平均码率 · 单遍";
+"CQ · Single pass" = "CQ 固定质量 · 单遍";
+"Original resolution" = "原分辨率";
+"First clip determines container." = "封装格式跟随首段视频。";
+"Size is estimated." = "文件大小为估算值。";
+"Higher CQ retains more detail." = "CQ 越高，通常保留更多细节。";

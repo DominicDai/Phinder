@@ -56,6 +56,23 @@ struct Export:View {
         }
     }
 
+    private var encodingHint:String {
+        let inputs = pending.first ?? urls
+        let container:String
+        if let first = inputs.first {
+            let ext = Encoder.outputExtension(for:first)
+            let uniform = merged || inputs.dropFirst().allSatisfy { Encoder.outputExtension(for:$0) == ext }
+            container = uniform ? ext.uppercased() : "MP4 / MOV"
+        } else {
+            container = "MP4 / MOV"
+        }
+        let mode = abr ? L("ABR · Single pass") : L("CQ · Single pass")
+        let note = inputs.contains { clips[$0]?.hdr == true }
+            ? L("HDR requires Save As and may lose dynamic metadata.")
+            : merged ? L("First clip determines container.") : abr ? L("Size is estimated.") : L("Higher CQ retains more detail.")
+        return ["HEVC (H.265)",container,mode,L("Original resolution"),note].joined(separator:"  ·  ")
+    }
+
     private var controls:some View {
         HStack(alignment:.center,spacing:10) {
             Text(L("Mode")).fontWeight(.medium)
@@ -213,9 +230,11 @@ struct Export:View {
                 }.buttonStyle(.borderedProminent).controlSize(.large)
                     .disabled(queue.active || eligible.isEmpty || urls.contains { clips[$0] == nil && failures[$0] == nil } || (merged && urls.count<2))
             }
-            Text(merged ? L("Drag to reorder. Review each output before confirming. HDR requires Save As and may lose dynamic metadata.") :
-                abr ? L("Single pass · Estimated from duration and audio + video rates. Invalid items are skipped.") : L("Single pass · Higher CQ favors detail and generally produces larger files."))
-                .foregroundStyle(.secondary).font(.caption).frame(maxWidth:.infinity,alignment:.leading)
+            Text(encodingHint)
+                .font(.caption).foregroundStyle(.secondary)
+                .frame(maxWidth:.infinity,alignment:.leading)
+                .help(merged ? L("Drag to reorder. Review each output before confirming. HDR requires Save As and may lose dynamic metadata.") :
+                    abr ? L("Single pass · Estimated from duration and audio + video rates. Invalid items are skipped.") : L("Single pass · Higher CQ favors detail and generally produces larger files."))
         }.padding(.horizontal,18).padding(.vertical,14)
         .task(id:urls) {
             for url in urls where clips[url] == nil && failures[url] == nil {

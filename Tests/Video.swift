@@ -66,6 +66,9 @@ import SwiftUI
         let root = Files.fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try Files.fm.createDirectory(at:root,withIntermediateDirectories:true)
         defer { try? Files.fm.removeItem(at:root) }
+        for (ext,expected) in [("MP4","mp4"),("mov","mov"),("m4v","mov"),("avi","mov")] {
+            precondition(Encoder.outputExtension(for:root.appendingPathComponent("sample."+ext)) == expected)
+        }
         let url = root.appendingPathComponent("test.mov")
         let writer = try AVAssetWriter(outputURL:url,fileType:.mov)
         let input = AVAssetWriterInput(mediaType:.video,outputSettings:[AVVideoCodecKey:AVVideoCodecType.h264,AVVideoWidthKey:640,AVVideoHeightKey:360])
