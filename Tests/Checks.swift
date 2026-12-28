@@ -4,6 +4,27 @@ import Foundation
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try Files.fm.createDirectory(at:root,withIntermediateDirectories:true)
         defer { try? Files.fm.removeItem(at:root) }
+        for (old, new, folder) in [("照片.Raw.JPG","照片.raw.jpg",false), ("Album","ALBUM",true)] {
+            let source = root.appendingPathComponent(old, isDirectory:folder)
+            if folder { try Files.fm.createDirectory(at:source,withIntermediateDirectories:false) }
+            else { try Data([1]).write(to:source) }
+            let dest = try Files.target(root,new,renaming:source)
+            if !Files.fm.fileExists(atPath:dest.path) {
+                try Data([2]).write(to:dest)
+                do { try Files.move(source,to:dest); fatalError("overwrote case variant") } catch {}
+                let bytes = try Data(contentsOf:dest)
+                precondition(bytes == Data([2]))
+                try Files.fm.removeItem(at:dest)
+            }
+            try Files.move(source,to:dest)
+            let names = try Files.fm.contentsOfDirectory(atPath:root.path)
+            precondition(names == [new])
+            try Change(dest,source).undo()
+            let restored = try Files.fm.contentsOfDirectory(atPath:root.path)
+            precondition(restored == [old])
+            try Files.fm.removeItem(at:source)
+        }
+        print("PASS case rename and undo")
         let src = root.appendingPathComponent("input.MOV")
         try Data([1,2,3]).write(to:src)
         let date = Date(timeIntervalSince1970:0)

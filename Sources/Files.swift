@@ -103,9 +103,10 @@ enum Files {
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
 
-    static func target(_ dir:URL, _ name:String) throws -> URL {
+    static func target(_ dir:URL, _ name:String, renaming source:URL? = nil) throws -> URL {
         guard !name.isEmpty, ![".",".."].contains(name), !name.contains("/"), !name.contains("\0") else { throw Problem(L("Invalid filename.")) }
         let url = dir.appendingPathComponent(name)
+        if let source, isCaseRename(source, url) { return url }
         guard !fm.fileExists(atPath:url.path) else { throw Problem(LF("“%@” already exists. Nothing was overwritten.",name)) }
         return url
     }
@@ -123,7 +124,22 @@ enum Files {
         }
         throw Problem(L("No available filename."))
     }
+    private static func isCaseRename(_ source:URL, _ dest:URL) -> Bool {
+        source.deletingLastPathComponent().path == dest.deletingLastPathComponent().path &&
+        source.lastPathComponent != dest.lastPathComponent &&
+        source.lastPathComponent.caseInsensitiveCompare(dest.lastPathComponent) == .orderedSame
+    }
+
     static func move(_ source:URL, to dest:URL) throws {
+        if isCaseRename(source, dest) {
+            // Let the filesystem distinguish a spelling change from a separate entry.
+            guard renamex_np(source.path, dest.path, UInt32(RENAME_EXCL)) == 0 else {
+                let code = errno
+                if code == EEXIST { throw Problem(LF("“%@” already exists. Nothing was overwritten.",dest.lastPathComponent)) }
+                throw POSIXError(POSIXErrorCode(rawValue:code) ?? .EIO)
+            }
+            return
+        }
         let root = source.resolvingSymlinksInPath().standardizedFileURL.path + "/"
         guard !dest.deletingLastPathComponent().resolvingSymlinksInPath().appendingPathComponent(dest.lastPathComponent).standardizedFileURL.path.hasPrefix(root) else { throw Problem(L("Cannot move a folder into itself.")) }
         try fm.moveItem(at:source,to:dest)

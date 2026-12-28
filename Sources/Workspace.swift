@@ -229,7 +229,7 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
     func rename(_ item: Item, to name: String) {
         guard !busy, renameURL == item.url else { return }
         if name == item.name { renameURL = nil; return }
-        do { _ = try Files.target(item.url.deletingLastPathComponent(), name) }
+        do { _ = try Files.target(item.url.deletingLastPathComponent(), name, renaming:item.url) }
         catch { message = error.localizedDescription; return }
         renameURL = nil
         perform(.rename(name), [item.url])
@@ -262,7 +262,7 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
                             }
                             changes.append(Change(try Files.trash(src),src))
                         case .rename(let name):
-                            let out = try Files.target(src.deletingLastPathComponent(),name)
+                            let out = try Files.target(src.deletingLastPathComponent(),name, renaming:src)
                             let destination = src.hasDirectoryPath ? URL(fileURLWithPath:out.path, isDirectory:true) : out
                             try Files.move(src,to:destination); changes.append(Change(destination,src))
                         case .move(let dir), .copy(let dir):
