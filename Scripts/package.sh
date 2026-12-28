@@ -7,11 +7,24 @@ app=.build/Phinder.app
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
 stage=$(mktemp -d .build/package.XXXXXXXX)
 trap 'rm -rf "$stage"' EXIT
-archive=".build/Phinder-$version-Universal.zip"
-ditto -c -k --keepParent "$app" "$stage/app.zip"
-unzip -tq "$stage/app.zip"
-ditto -x -k "$stage/app.zip" "$stage/unpacked"
-bash Scripts/verify-app.sh "$stage/unpacked/Phinder.app"
-cmp "$app/Contents/MacOS/Phinder" "$stage/unpacked/Phinder.app/Contents/MacOS/Phinder"
-mv "$stage/app.zip" "$archive"
-shasum -a 256 "$archive"
+for cpu in arm64 x86_64; do
+    case "$cpu" in
+        arm64) label=AppleSilicon ;;
+        x86_64) label=Intel ;;
+    esac
+    archive=".build/Phinder-$version-$label-$cpu.zip"
+    dir="$stage/$cpu"
+    thin="$dir/Phinder.app"
+    mkdir "$dir"
+    ditto --arch "$cpu" --norsrc --noextattr "$app" "$thin"
+    codesign --force --sign - "$thin"
+    ditto -c -k --keepParent --norsrc --noextattr "$thin" "$dir/app.zip"
+    unzip -tq "$dir/app.zip"
+    ditto -x -k "$dir/app.zip" "$dir/unpacked"
+    restored="$dir/unpacked/Phinder.app"
+    bash Scripts/verify-app.sh "$restored" "$cpu"
+    cmp "$app/Contents/Info.plist" "$restored/Contents/Info.plist"
+    cmp "$thin/Contents/MacOS/Phinder" "$restored/Contents/MacOS/Phinder"
+    mv "$dir/app.zip" "$archive"
+    shasum -a 256 "$archive"
+done

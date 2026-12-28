@@ -4,7 +4,7 @@ A native macOS 15+ multi-pane file manager for reviewing photos and processing v
 
 [MIT license](LICENSE) for code and documentation. [App icon excluded](Assets/README.md).
 
-macOS 原生文件管理与照片、视频整理工具。当前版本 0.4.6 （构建 27）为本机试用版，建议先用素材副本试用。
+macOS 原生文件管理与照片、视频整理工具。当前版本 0.4.6 （构建 27）为预发布版，建议先用素材副本试用。
 
 **[产品与版本迭代手册](docs/PRODUCT.md)** · [精简迭代计划与验收条件](docs/PRODUCT.md#下一步与验收条件) · 版本记录、开发入口、换机与 GitHub 发布流程。
 
@@ -12,9 +12,15 @@ macOS 原生文件管理与照片、视频整理工具。当前版本 0.4.6 （�
 
 **启动恢复** 默认开启。在 Phinder → 设置（⌘,）→ 浏览 → 启动时恢复上次窗口（Reopen windows on launch）中管理。升级首次启动没有新格式记录时打开个人目录。按 ⌘Q 退出再启动可恢复浏览窗口、目录和面板布局。⌘N 始终新建窗口。关闭选项会清除恢复记录，不影响当前窗口或收藏。不会恢复搜索、选区、撤销、弹窗或转码任务。
 
+## 下载与升级
+
+在 [GitHub Releases](https://github.com/DominicDai/Phinder/releases) 按“关于本机”中的芯片下载一个 ZIP。M 系列选 AppleSilicon-arm64，Intel 选 Intel-x86_64。需要 macOS 15 或更高版本。预发布包仅作临时签名，未经 Apple 公证，系统可能阻止打开。
+
+先退出 Phinder，在下载目录解压。把 `Phinder.app` 拖入“应用程序”。升级时放回原目录并选择“替换”。不要选择“保留两者”或直接从下载目录运行。两种架构使用相同的应用名和标识。
+
 ## 构建与运行
 
-默认构建 Universal 2 应用，包含 arm64 和 x86_64，部署目标为 macOS 15。在匹配的 Mac 上默认原生运行，无需 Rosetta。Intel 实机兼容性待验收。本机验证环境为 Apple Silicon、macOS 26、Swift 6.2 和 Command Line Tools。无外部包依赖。构建脚本生成本地临时签名，不包含 Developer ID 或公证。
+本地构建 Universal 2 应用，包含 arm64 和 x86_64，部署目标为 macOS 15。在匹配的 Mac 上默认原生运行，无需 Rosetta。Intel 实机兼容性待验收。本机验证环境为 Apple Silicon、macOS 26、Swift 6.2 和 Command Line Tools。无外部包依赖。构建脚本生成本地临时签名，不包含 Developer ID 或公证。
 
 ```sh
 bash Scripts/build.sh
@@ -63,7 +69,7 @@ bash Scripts/verify-app.sh .build/Phinder.app
 
 ## 后续验收
 
-- 在 Intel Mac 上验收 Universal 2 安装包、媒体预览、HEVC 编码和文件操作。
+- 在 Intel Mac 上验收 Intel 安装包、媒体预览、HEVC 编码和文件操作。
 
 - 实机检查六面板状态恢复、键盘焦点、跨窗口刷新与大目录性能。浏览会话保存窗口位置、尺寸、可见面板布局和分隔比例。分隔比例受可用空间与系统布局限制。
 - 验证真实 4K、带音轨、竖屏与 HDR 素材，校准质量档位。当前编码器请求启用硬件加速，实际使用取决于系统。三档不保证固定压缩比。
