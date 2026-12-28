@@ -16,6 +16,8 @@ Phinder 是面向日常文件管理和摄影整理的原生 macOS 应用。用�
 
 ## 待发布
 
+- 开源准备。代码与文档采用 MIT，应用图标及历史版本除外。更新换机流程与忽略规则。已检查原有 35 次提交的路径与常见凭据模式。未改变程序逻辑，Intel 实机与正式分发仍待验收。
+
 各版历史中的“下一步”仅记录当时的想法，当前优先级见[精简迭代计划](#下一步与验收条件)。
 
 ## 版本记录
@@ -272,7 +274,7 @@ Phinder 是面向日常文件管理和摄影整理的原生 macOS 应用。用�
 ### 持续验收与发布
 
 - 保持 macOS 15 起、Universal 2 和原生框架。各版运行版本检查、差异检查及相关测试。改动代码后运行双架构回归与打包验证。Rosetta 测试单列，不能替代 Intel 真机。实机验收从首轮开始，按下方步骤记录。
-- 个人 GitHub 私有仓库和本地完整备份独立维护。首次推送前核对目标、排除素材与凭据，干净检出后验证构建。正式分发前验收最终双架构安装包、签名、公证、版本说明和升级回退。
+- GitHub 公开仓库和本地完整备份独立维护。首次推送前核对目标、排除素材与凭据，干净检出后验证构建。正式分发前验收最终双架构安装包、签名、公证、版本说明和升级回退。
 
 ### 范围取舍
 
@@ -350,17 +352,20 @@ bash Scripts/package.sh
 open .build/Phinder.app
 ```
 
-首次推送目标为本人 GitHub 账号的新私有仓库 Phinder。先核实登录账号和同名仓库，确认 Git 作者名与邮箱。早期本地提交使用 Phinder Development 占位身份。不要自动改写已有历史。仅当本地没有 origin 且远程没有同名仓库时执行下列命令。遇到冲突先停下核对。
+公开仓库为 `DominicDai/Phinder`。换机时安装 GitHub CLI，通过 HTTPS 登录，确认账号后克隆。早期提交使用 Phinder Development 占位身份，保留原历史。
 
 ```sh
-gh auth status
+gh auth login --hostname github.com --git-protocol https --web
+gh auth setup-git --hostname github.com
+gh repo clone DominicDai/Phinder
+cd Phinder
 git remote -v
-git ls-files
-gh repo create Phinder --private --source=. --remote=origin
-gh repo view --json nameWithOwner,visibility
-# 确认所有者正确、可见性为 PRIVATE 后再推送
-git push -u origin main
+bash Scripts/check-version.sh
+bash Scripts/test.sh
+bash Scripts/package.sh
 ```
+
+出售旧设备前，核对新机的提交、未推送分支和构建结果，退出旧设备上的 GitHub CLI、浏览器和 Codex，再抹掉旧设备。
 
 提交前检查暂存区，不纳入私人素材、测试输出、授权信息、证书或签名密钥。后续使用功能分支、评审、合并与版本标签。只在验收通过后为对应提交打 vX.Y.Z 标签。发布说明包含本次变化、已知问题、最低系统要求、下载包和 SHA-256。
 

@@ -1,5 +1,9 @@
 # Phinder
 
+A native macOS 15+ multi-pane file manager for reviewing photos and processing videos. Build with Swift using `bash Scripts/build.sh`. Test with copies of your media. Intel hardware validation is pending.
+
+[MIT license](LICENSE) for code and documentation. [App icon excluded](Assets/README.md).
+
 macOS 原生文件管理与照片、视频整理工具。当前版本 0.4.6 （构建 27）为本机试用版，建议先用素材副本试用。
 
 **[产品与版本迭代手册](docs/PRODUCT.md)** · [精简迭代计划与验收条件](docs/PRODUCT.md#下一步与验收条件) · 版本记录、开发入口、换机与 GitHub 发布流程。
@@ -64,4 +68,11 @@ bash Scripts/verify-app.sh .build/Phinder.app
 - 实机检查六面板状态恢复、键盘焦点、跨窗口刷新与大目录性能。浏览会话保存窗口位置、尺寸、可见面板布局和分隔比例。分隔比例受可用空间与系统布局限制。
 - 验证真实 4K、带音轨、竖屏与 HDR 素材，校准质量档位。当前编码器请求启用硬件加速，实际使用取决于系统。三档不保证固定压缩比。
 - 补充失败重试、原件身份复核和转码替换中断恢复，验收后再用于唯一原件。部分 AVFoundation 接口在 macOS 26 标记为弃用，仍可构建。
-- 首次推送前确认目标为个人私有仓库 Phinder，不上传真实素材、构建产物和签名凭据。
+
+## 参与开发
+
+请在 Issue 中提供 macOS 版本、芯片架构、复现步骤和预期结果。提交前请移除日志中的个人路径和素材信息。提交 PR 时请说明测试结果和未验证项。
+
+## 许可
+
+代码和文档采用 [MIT 许可](LICENSE)。[应用图标及历史版本](Assets/README.md) 保留版权。再分发含图标的版本前，请先取得许可，或替换为自己的正方形 PNG（至少 1024 × 1024）。

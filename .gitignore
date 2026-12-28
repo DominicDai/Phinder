@@ -4,3 +4,13 @@
 *.mov
 *.mp4
 *.heic
+.env
+.env.*
+*.p12
+*.p8
+*.pem
+*.key
+*.mobileprovision
+*.provisionprofile
+*.bundle
+*.dmg
