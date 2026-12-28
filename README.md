@@ -4,7 +4,7 @@ A native macOS 15+ multi-pane file manager for reviewing photos and processing v
 
 [MIT license](LICENSE) for code and documentation. [App icon excluded](Assets/README.md).
 
-macOS 原生文件管理与照片、视频整理工具。当前版本 0.4.6 （构建 27）为预发布版，建议先用素材副本试用。
+macOS 原生文件管理与照片、视频整理工具。当前版本 0.4.7 （构建 28）为预发布版，建议先用素材副本试用。
 
 **[产品与版本迭代手册](docs/PRODUCT.md)** · [精简迭代计划与验收条件](docs/PRODUCT.md#下一步与验收条件) · 版本记录、开发入口、换机与 GitHub 发布流程。
 
@@ -49,7 +49,7 @@ bash Scripts/verify-app.sh .build/Phinder.app
 
 - 多窗格下以淡色顶栏和底部强调线标识当前窗格，非活动窗格的选区呈灰色。面板顶栏保持单行。窄面板点击当前文件夹名称前往上级路径，点击当前筛选切换全部、照片、视频。更多操作在省略号菜单。
 - 点击窗口右上角放大镜或按 ⌘F 搜索当前面板。按回车或点选文件保留结果，Esc 清空搜索。每个面板独立保留搜索词。
-- 单选后按 Return 或右键重命名，自动聚焦并选中文件主名或完整文件夹名，Return 提交，Esc 取消。侧栏自动列出 OneDrive 等本地云盘目录，排除 iCloud。目录链接可以进入，删除链接本身不会删除目标文件夹。
+- 支持仅改文件名大小写及撤销。单选后按 Return 或右键重命名，自动聚焦并选中文件主名或完整文件夹名，Return 提交，Esc 取消。侧栏自动列出 OneDrive 等本地云盘目录，排除 iCloud。目录链接可以进入，删除链接本身不会删除目标文件夹。
 - 单选照片或视频时，底栏按可用宽度显示大小、修改时间、分辨率及视频标称 FPS。多选显示数量。
 - 文件区使用方向键选择项目，空格打开系统快速查看，再按空格关闭。搜索框中的空格用于输入。
 
