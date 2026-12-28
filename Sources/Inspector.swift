@@ -4,6 +4,7 @@ import AVFoundation
 
 struct PathBar: View {
     let p: Pane
+    let highlighted:Bool
 
     static func copy(_ path: String) {
         NSPasteboard.general.clearContents()
@@ -20,7 +21,10 @@ struct PathBar: View {
                         }
                         Button(Files.fm.displayName(atPath: url.path)) {
                             if url != p.dir { p.open(url) }
-                        }.help(L("Go to ") + url.path)
+                        }
+                        .foregroundStyle(highlighted && url == p.dir ? Color.primary : Color.secondary)
+                        .fontWeight(highlighted && url == p.dir ? .semibold : .regular)
+                        .help(L("Go to ") + url.path)
                     }
                 }.fixedSize()
             }.scrollIndicators(.hidden).defaultScrollAnchor(.trailing).defaultScrollAnchor(.leading, for: .alignment).id(p.dir)

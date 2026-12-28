@@ -6,6 +6,10 @@ struct PaneHeader: View {
     let index: Int
     let activate: () -> Void
     @AppStorage(Preference.counts) private var showCounts = true
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.appearsActive) private var windowActive
+    private var highlighted:Bool { w.count > 1 && w.active == index }
+    private var accent:Color { windowActive ? .accentColor : .gray }
     private let titles = [L("All"), L("Photos"), L("Videos")]
 
     var body: some View {
@@ -17,7 +21,7 @@ struct PaneHeader: View {
                     Divider().frame(height: 15)
                 }
                 if width >= 550 {
-                    PathBar(p:p)
+                    PathBar(p:p,highlighted:highlighted && windowActive)
                 } else {
                     Menu {
                         ForEach(p.breadcrumbs.reversed(), id: \.self) { url in
@@ -28,8 +32,8 @@ struct PaneHeader: View {
                         }
                     } label: {
                         HStack(spacing:4) {
-                            Image(systemName:"folder.fill").foregroundStyle(w.active == index ? Color.accentColor : .secondary)
-                            Text(Files.fm.displayName(atPath:p.dir.path)).fontWeight(.medium)
+                            Image(systemName:"folder.fill").foregroundStyle(highlighted ? accent : .secondary)
+                            Text(Files.fm.displayName(atPath:p.dir.path)).fontWeight(highlighted ? .semibold : .medium)
                                 .lineLimit(1).truncationMode(.middle)
                         }.frame(maxWidth:.infinity,alignment:.leading)
                     }.menuStyle(.borderlessButton).help(p.dir.path)
@@ -83,6 +87,13 @@ struct PaneHeader: View {
             .buttonStyle(.borderless).controlSize(.small)
             .frame(height:36).padding(.horizontal,8)
         }.frame(height:36)
+        .background(highlighted ? accent.opacity(windowActive ? (scheme == .dark ? 0.14 : 0.09) : 0.06) : .clear)
+        .overlay(alignment:.bottom) {
+            if highlighted {
+                Rectangle().fill(accent.opacity(windowActive ? 1 : 0.45))
+                    .frame(height:1.5).allowsHitTesting(false)
+            }
+        }
     }
 
     private var filter: Binding<Int> {

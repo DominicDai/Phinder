@@ -272,6 +272,9 @@ struct Browser:View {
     let activate: () -> Void
     let closeSearch: () -> Void
     @AppStorage(Preference.hover) private var hoverEnabled = true
+    @Environment(\.appearsActive) private var windowActive
+    private var focusedPane:Bool { windowActive && w.active == index }
+    private var selectionColor:Color { focusedPane ? .accentColor : .gray }
     @State private var over = false
     @State private var info: Item?
     @State private var visibleRows = Set<URL>()
@@ -295,14 +298,21 @@ struct Browser:View {
                     Text(entries.count == 1 ? L("1 item") : LF("%d items",entries.count)).font(.caption).foregroundStyle(.secondary)
                     Spacer(minLength:0)
                     if !p.selected.isEmpty {
-                        Text(LF("%d selected",p.selected.count)).font(.caption).foregroundStyle(Color.accentColor)
+                        Text(LF("%d selected",p.selected.count)).font(.caption).foregroundStyle(selectionColor)
                     }
                 }
                 if p.grid {Slider(value:$p.width,in:72...188).frame(width:90).controlSize(.small)}
             }.lineLimit(1).padding(8)
         }.frame(minWidth:218,maxWidth:.infinity,minHeight:185,maxHeight:.infinity)
         .background(Color(nsColor:.textBackgroundColor))
-        .overlay(Rectangle().stroke(Color.accentColor,lineWidth:over ? 5 : (w.active==index ? 2 : 0)).allowsHitTesting(false))
+        .overlay {
+            if over && !w.busy {
+                RoundedRectangle(cornerRadius:10,style:.continuous)
+                    .fill(Color.accentColor.opacity(0.08))
+                    .strokeBorder(Color.accentColor,style:StrokeStyle(lineWidth:2,dash:[6,4]))
+                    .padding(5).allowsHitTesting(false)
+            }
+        }
         .simultaneousGesture(TapGesture().onEnded{ if w.renameURL == nil { activate() } })
         .dropDestination(for:FileDrag.self) { payload, _ in
             let urls = payload.flatMap(\.urls)
@@ -395,7 +405,7 @@ struct Browser:View {
             Text(item.name).lineLimit(1).truncationMode(.middle).font(.callout).opacity(editing ? 0 : 1)
             if !p.grid { Spacer(); if !item.folder {Text(ByteCountFormatter.string(fromByteCount:Int64(item.size),countStyle:.file)).foregroundStyle(.secondary).font(.caption).opacity(editing ? 0 : 1)} }
         }.padding(5).frame(maxWidth:.infinity)
-        .background(p.selected.contains(item.url) ? Color.accentColor.opacity(0.23) : Color.clear,in:RoundedRectangle(cornerRadius:7))
+        .background(p.selected.contains(item.url) ? selectionColor.opacity(0.23) : Color.clear,in:RoundedRectangle(cornerRadius:7))
         .contentShape(Rectangle())
         .onTapGesture(count:2){ w.active=index; if item.folder{p.open(item.url.resolvingSymlinksInPath())}else{ NSWorkspace.shared.open(item.url) } }
         .simultaneousGesture(TapGesture().onEnded {
