@@ -4,7 +4,7 @@ A native macOS 15+ multi-pane file manager for reviewing photos and processing v
 
 [MIT license](LICENSE) for code and documentation. [App icon excluded](Assets/README.md).
 
-macOS 原生文件管理与照片、视频整理工具。当前版本 0.4.7 （构建 28）为预发布版，建议先用素材副本试用。
+macOS 原生文件管理与照片、视频整理工具。当前版本 0.4.8 （构建 29）为预发布版，建议先用素材副本试用。
 
 **[产品与版本迭代手册](docs/PRODUCT.md)** · [精简迭代计划与验收条件](docs/PRODUCT.md#下一步与验收条件) · 版本记录、开发入口、换机与 GitHub 发布流程。
 
@@ -14,9 +14,9 @@ macOS 原生文件管理与照片、视频整理工具。当前版本 0.4.7 （�
 
 ## 下载与升级
 
-在 [GitHub Releases](https://github.com/DominicDai/Phinder/releases) 按“关于本机”中的芯片下载一个 ZIP。M 系列选 AppleSilicon-arm64，Intel 选 Intel-x86_64。需要 macOS 15 或更高版本。预发布包仅作临时签名，未经 Apple 公证，系统可能阻止打开。
+在 [GitHub Releases](https://github.com/DominicDai/Phinder/releases) 按“关于本机”中的芯片下载 DMG 或 ZIP，任选其一。M 系列选 AppleSilicon-arm64，Intel 选 Intel-x86_64。需要 macOS 15 或更高版本。预发布包仅作临时签名，未经 Apple 公证，系统可能阻止打开。
 
-先退出 Phinder，在下载目录解压。把 `Phinder.app` 拖入“应用程序”。升级时放回原目录并选择“替换”。不要选择“保留两者”或直接从下载目录运行。两种架构使用相同的应用名和标识。
+先退出 Phinder。双击 DMG，把 `Phinder.app` 拖到镜像中的“应用程序”快捷方式，复制完成后推出镜像，从“应用程序”启动。使用 ZIP 时先解压，再拖入“应用程序”。升级时放回原目录并选择“替换”。不要选择“保留两者”或直接从下载目录运行。两种架构使用相同的应用名和标识。
 
 ## 构建与运行
 
@@ -33,6 +33,8 @@ bash Scripts/verify-app.sh .build/Phinder.app
 测试默认只运行本机架构。在已安装 Rosetta 的 Apple Silicon 上，可以运行 `bash Scripts/test.sh arm64 x86_64` 测试两套二进制。Intel Mac 上直接运行 `bash Scripts/test.sh`。
 
 测试只使用临时文件，需允许废纸篓与系统视频编码器访问。文件测试覆盖命名、冲突保护、撤销与路径检查。视频测试生成 640×360 的一秒无声 SDR 片，验证三档压缩与合并时长和分辨率。
+
+打包脚本在 `.build` 下为每种架构生成只读 DMG 和 ZIP，验证时会临时挂载并推出镜像。
 
 ## 目录性能测试
 
