@@ -119,6 +119,7 @@ import SwiftUI
         try await waitForViews()
         precondition(p.visible.count == 1 && second.panes[0].visible.count == 4 && second.panes[1].visible.isEmpty)
         w.undo()
+        while w.busy { try await Task.sleep(for:.milliseconds(1)) }
         try await waitForViews()
         precondition(p.visible.count == 5 && second.panes[0].visible.isEmpty && second.panes[1].visible.isEmpty)
         let collision = target.appendingPathComponent(files[0].lastPathComponent)
@@ -130,6 +131,7 @@ import SwiftUI
         precondition(untouched == Data([99]) && !w.message.isEmpty && p.visible.count == 2 && second.panes[0].visible.count == 4)
         w.message = ""
         w.undo()
+        while w.busy { try await Task.sleep(for:.milliseconds(1)) }
         try await waitForViews()
         precondition(p.visible.count == 5 && second.panes[0].visible.count == 1)
         observer.cancel()

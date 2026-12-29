@@ -9,7 +9,19 @@ import AVKit
     }
 }
 
+@MainActor final class FileOperationDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard Workspace.busyCount > 0 else { return .terminateNow }
+        let alert = NSAlert()
+        alert.messageText = L("A file operation is in progress. Please quit again when it finishes.")
+        alert.addButton(withTitle:L("OK"))
+        alert.runModal()
+        return .terminateCancel
+    }
+}
+
 struct Phinder: App {
+    @NSApplicationDelegateAdaptor(FileOperationDelegate.self) private var fileOperations
     var body:some Scene {
         WindowGroup(id:"browser",for:UUID.self) { value in
             Desktop(requested:value.wrappedValue).environment(\.locale, Locale(identifier: Language.current))

@@ -47,6 +47,7 @@ import AppKit
         precondition(first.pick.first?.name == "renamed.jpg")
         first.active = 1
         first.undo()
+        try await wait()
         precondition(first.panes[0].selected == [item.url] && first.pane.selected.isEmpty)
         first.active = 0
         first.pane.refresh()
@@ -58,6 +59,7 @@ import AppKit
         try await wait()
         precondition(!fm.fileExists(atPath:src.path) && fm.fileExists(atPath:out.appendingPathComponent("sample.jpg").path))
         second.undo()
+        try await wait()
         first.copy(true,board:board)
         board.clearContents()
         board.writeObjects([src as NSURL])
@@ -89,6 +91,7 @@ import AppKit
         precondition(repeatReport.unchanged == [renamed] && repeatReport.changes.isEmpty)
         workspace.stampReport = nil
         workspace.undo()
+        while workspace.busy { try await Task.sleep(for:.milliseconds(2)) }
         precondition(fm.fileExists(atPath:ordered[0].path) && workspace.changes.isEmpty)
         let partial = Workspace()
         let changed = root.appendingPathComponent("changed.txt")
@@ -99,6 +102,11 @@ import AppKit
         partial.changes = [[Change(changed,nil), Change(untouched,restored)]]
         try Data([3,4]).write(to:changed)
         partial.undo()
+        precondition(partial.busy && Workspace.busyCount == 1)
+        partial.undo()
+        partial.perform(.trash,[restored])
+        while partial.busy { try await Task.sleep(for:.milliseconds(2)) }
+        precondition(Workspace.busyCount == 0)
         precondition(partial.message.contains("changed.txt") && partial.changes.last?.count == 1)
         precondition(fm.fileExists(atPath:restored.path) && fm.fileExists(atPath:changed.path))
         print("PASS partial undo retains blocked item and restores unchanged item")

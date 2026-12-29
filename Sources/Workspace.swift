@@ -385,20 +385,36 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
         }
     }
     func undo() {
-        guard !busy, var batch = changes.popLast() else { return }
-        let attempted = batch
-        while let last = batch.last {
-            do { try last.undo(); batch.removeLast() }
-            catch { message = error.localizedDescription; changes.append(batch); break }
-        }
-        let restored = Array(attempted.dropFirst(batch.count))
-        let grouped = Dictionary(grouping: restored.compactMap(\.original)) { $0.deletingLastPathComponent().resolvingSymlinksInPath().path }
-        for panel in panes.prefix(count) {
-            if let urls = grouped[panel.dir.resolvingSymlinksInPath().path] {
-                panel.selected = Set(urls)
-                panel.anchor = urls.first
+        guard !busy, let batch = changes.popLast() else { return }
+        busy = true
+        let directories = panes.prefix(count).map(\.dir)
+        Task {
+            let (remaining, failure, selections) = await Task.detached(priority:.userInitiated) {
+                var remaining = batch.count
+                var failure: String?
+                var grouped = [String:[URL]]()
+                for change in batch.reversed() {
+                    do { try change.undo() }
+                    catch { failure = error.localizedDescription; break }
+                    remaining -= 1
+                    if let original = change.original {
+                        let path = original.deletingLastPathComponent().resolvingSymlinksInPath().path
+                        grouped[path,default:[]].append(original)
+                    }
+                }
+                let selections = directories.map { grouped[$0.resolvingSymlinksInPath().path] }
+                return (remaining, failure, selections)
+            }.value
+            if let failure {
+                changes.append(Array(batch.prefix(remaining)))
+                message = failure
             }
+            for panel in panes.prefix(count) {
+                guard let i = directories.firstIndex(of:panel.dir), let urls = selections[i] else { continue }
+                panel.selected = Set(urls)
+                panel.anchor = urls.last
+            }
+            finish(Array(batch.dropFirst(remaining)))
         }
-        finish(restored)
     }
 }
