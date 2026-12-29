@@ -178,6 +178,39 @@ private struct Listing {
 }
 
 extension Notification.Name { static let changedFiles = Notification.Name("phinder.changed") }
+struct StampReport: Identifiable {
+    let id = UUID()
+    var changes = [Change]()
+    var unchanged = [URL]()
+    var failure: (url: URL, reason: String)?
+    var pending = [URL]()
+
+    static func run(_ files: [Item]) async -> Self {
+        var report = Self()
+        for (index, item) in files.enumerated() {
+            do {
+                let asset = AVURLAsset(url:item.url)
+                let metadata = try? await asset.load(.creationDate)
+                let recorded = try? await metadata?.load(.dateValue)
+                let fallback = try item.url.resourceValues(forKeys:[.creationDateKey]).creationDate
+                guard let date = recorded ?? fallback else { throw Problem(L("Missing timestamp.")) }
+                let dest = try Files.stamped(item.url,date:date)
+                if dest == item.url {
+                    report.unchanged.append(item.url)
+                } else {
+                    try Files.move(item.url,to:dest)
+                    report.changes.append(Change(dest,item.url))
+                }
+            } catch {
+                report.failure = (item.url, error.localizedDescription)
+                report.pending = files.dropFirst(index + 1).map(\.url)
+                break
+            }
+        }
+        return report
+    }
+}
+
 enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
 
 @MainActor @Observable final class Workspace {
@@ -185,6 +218,7 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
     var count = 1; var active = 0
     var pane:Pane { panes[active] }
     var changes = [[Change]]()
+    var stampReport: StampReport?
     var message = ""
     var reviewing = false; var archive = false; var busy = false {
         didSet { if busy != oldValue { Self.busyCount += busy ? 1 : -1 } }
@@ -333,22 +367,21 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
     func stamp() {
         guard !busy else { return }
         let files = pick.filter(\.video)
+        guard !files.isEmpty else { return }
+        let source = pane
+        let directory = source.dir
         busy = true
         Task {
-            var batch = [Change]()
-            for item in files {
-                do {
-                    let asset = AVURLAsset(url:item.url)
-                    let metadata = try? await asset.load(.creationDate)
-                    let recorded = try? await metadata?.load(.dateValue)
-                    let fallback = try item.url.resourceValues(forKeys:[.creationDateKey]).creationDate
-                    guard let date = recorded ?? fallback else { throw Problem(L("Missing timestamp.")) }
-                    let dest = try Files.stamped(item.url,date:date)
-                    if dest != item.url { try Files.move(item.url,to:dest); batch.append(Change(dest,item.url)) }
-                } catch { message = error.localizedDescription; break }
+            let report = await StampReport.run(files)
+            if !report.changes.isEmpty {
+                changes.append(report.changes)
+                if source.dir == directory {
+                    source.selected = Set(report.changes.map(\.current))
+                    source.anchor = report.changes.first?.current
+                }
             }
-            if !batch.isEmpty { changes.append(batch); pane.selected = Set(batch.map(\.current)) }
-            finish(batch)
+            finish(report.changes)
+            stampReport = report
         }
     }
     func undo() {

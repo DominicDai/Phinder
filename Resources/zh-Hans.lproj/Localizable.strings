@@ -220,3 +220,9 @@
 "A folder was unavailable. Opened Home instead." = "有目录无法访问，已在对应面板打开个人目录。";
 "Reopen windows on launch" = "启动时恢复上次窗口";
 "Turn off to clear saved windows and start in Home." = "关闭后清除窗口记录，下次启动打开个人目录。";
+"Renamed %d · Unchanged %d · Failed %d · Not processed %d" = "已改名 %d · 无需改名 %d · 失败 %d · 未处理 %d";
+"Stopped after this error: %@" = "遇到以下错误，已停止改名：%@";
+"Not processed" = "未处理";
+"Renamed" = "已改名";
+"Already named correctly" = "名称已符合规则";
+"Press ⌘Z after closing to undo the renames." = "关闭后按 ⌘Z 可撤销本次改名。";

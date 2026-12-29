@@ -76,7 +76,13 @@ struct Desktop:View {
     @State private var cloud = [URL]()
     var body:some View {
         @Bindable var w = w
-        Group {
+        browserWindow.sheet(item:$w.stampReport) { report in
+            StampResults(report:report)
+        }
+    }
+    private var browserContent: some View {
+        @Bindable var w = w
+        return Group {
             if let sessionID {
                 content.background(BrowserWindowReader { window in
                     BrowserSession.shared.attach(window,id:sessionID,layout:w.layout)
@@ -99,6 +105,9 @@ struct Desktop:View {
             }
         }
         .quickLookPreview($w.quick, in: w.quick == nil ? [] : w.pane.visible.map(\.url))
+    }
+    private var browserWindow: some View {
+        browserContent
         .onChange(of:w.quick) { _, url in
             if let url {
                 if !w.pane.selected.contains(url) { w.pane.selected = [url] }
@@ -452,5 +461,50 @@ private struct OpenWithItems: View {
                 }
             }
         }
+    }
+}
+
+private struct StampResults: View {
+    let report: StampReport
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment:.leading, spacing:12) {
+            Text(L("Rename by Capture Time")).font(.headline)
+            Text(LF("Renamed %d · Unchanged %d · Failed %d · Not processed %d",
+                    report.changes.count, report.unchanged.count,
+                    report.failure == nil ? 0 : 1, report.pending.count))
+                .foregroundStyle(.secondary)
+            ScrollView {
+                LazyVStack(alignment:.leading, spacing:8) {
+                    if let failure = report.failure {
+                        Label(failure.url.lastPathComponent, systemImage:"exclamationmark.triangle")
+                            .foregroundStyle(.red)
+                        Text(LF("Stopped after this error: %@", failure.reason))
+                    }
+                    if !report.pending.isEmpty {
+                        Text(L("Not processed")).font(.headline)
+                        ForEach(report.pending,id: \.self) { Text($0.lastPathComponent) }
+                    }
+                    if !report.changes.isEmpty {
+                        Text(L("Renamed")).font(.headline)
+                        ForEach(report.changes,id: \.current) { change in
+                            Text((change.original?.lastPathComponent ?? "") + " → " + change.current.lastPathComponent)
+                        }
+                    }
+                    if !report.unchanged.isEmpty {
+                        Text(L("Already named correctly")).font(.headline)
+                        ForEach(report.unchanged,id: \.self) { Text($0.lastPathComponent) }
+                    }
+                }.frame(maxWidth:.infinity,alignment:.leading).textSelection(.enabled)
+            }
+            HStack {
+                if !report.changes.isEmpty {
+                    Text(L("Press ⌘Z after closing to undo the renames.")).font(.callout)
+                }
+                Spacer()
+                Button(L("Done")) { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+        }.padding(20).frame(width:520,height:340)
     }
 }

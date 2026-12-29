@@ -220,3 +220,9 @@
 "A folder was unavailable. Opened Home instead." = "A folder was unavailable. Opened Home instead.";
 "Reopen windows on launch" = "Reopen windows on launch";
 "Turn off to clear saved windows and start in Home." = "Turn off to clear saved windows and start in Home.";
+"Renamed %d · Unchanged %d · Failed %d · Not processed %d" = "Renamed %d · Unchanged %d · Failed %d · Not processed %d";
+"Stopped after this error: %@" = "Stopped after this error: %@";
+"Not processed" = "Not processed";
+"Renamed" = "Renamed";
+"Already named correctly" = "Already named correctly";
+"Press ⌘Z after closing to undo the renames." = "Press ⌘Z after closing to undo the renames.";

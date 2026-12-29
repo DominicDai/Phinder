@@ -64,6 +64,33 @@ import AppKit
         second.paste(board:board)
         try await wait()
         precondition(fm.fileExists(atPath:src.path) && fm.fileExists(atPath:out.appendingPathComponent("sample.jpg").path))
+        let videos = root.appendingPathComponent("videos", isDirectory:true)
+        try fm.createDirectory(at:videos,withIntermediateDirectories:false)
+        let clips = ["a.mov","b.mov","c.mov"].map { videos.appendingPathComponent($0) }
+        for clip in clips { try Data([1]).write(to:clip) }
+        let workspace = Workspace()
+        workspace.pane.open(videos)
+        while workspace.pane.loading { try await Task.sleep(for:.milliseconds(2)) }
+        workspace.pane.selected = Set(workspace.pane.visible.map(\.url))
+        let ordered = workspace.pick.map(\.url)
+        precondition(ordered.count == 3)
+        try fm.removeItem(at:ordered[1])
+        workspace.stamp()
+        workspace.stamp()
+        while workspace.busy { try await Task.sleep(for:.milliseconds(2)) }
+        let report = workspace.stampReport!
+        precondition(report.changes.count == 1 && workspace.changes.count == 1)
+        precondition(report.changes.first?.original == ordered[0])
+        precondition(report.failure?.url == ordered[1] && report.pending == [ordered[2]])
+        precondition(fm.fileExists(atPath:ordered[2].path))
+        let renamed = report.changes[0].current
+        let items = try Item.scan(videos).filter { $0.url == renamed }
+        let repeatReport = await StampReport.run(items)
+        precondition(repeatReport.unchanged == [renamed] && repeatReport.changes.isEmpty)
+        workspace.stampReport = nil
+        workspace.undo()
+        precondition(fm.fileExists(atPath:ordered[0].path) && workspace.changes.isEmpty)
+        print("PASS capture time rename, partial failure, unprocessed, unchanged and undo")
         print("PASS link trash and restore, rename conflict, undo selection, cross-window cut and stale clipboard")
     }
 }
