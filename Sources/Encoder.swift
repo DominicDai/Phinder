@@ -11,26 +11,41 @@ struct Clip {
     let fps:Float
     let transfer:String
     let hdr:Bool
+    let videoCodec:FourCharCode?
+    let audioTracks:[AVAssetTrack]
+    let extraTracks:Bool
+    let possibleVFR:Bool
+    let sourceStamp:FileStamp?
+    var saveOnly:Bool { extraTracks || possibleVFR }
     let audio:AVAssetTrack?
     let videoRate:Double
     let audioRate:Double
     let audioFormat:CMAudioFormatDescription?
     init(_ url:URL) async throws {
+        sourceStamp = try? FileStamp(url)
         self.url = url
         let source = AVURLAsset(url:url)
         asset = source
-        guard let video = try await source.loadTracks(withMediaType:.video).first else { throw Problem(L("No video track found.")) }
+        let tracks = try await source.load(.tracks)
+        guard let video = tracks.first(where: { $0.mediaType == .video }) else { throw Problem(L("No video track found.")) }
         track = video
-        audio = try await source.loadTracks(withMediaType:.audio).first
+        audioTracks = tracks.filter { $0.mediaType == .audio }
+        audio = audioTracks.first
+        extraTracks = audioTracks.count > 1 || tracks.filter { $0.mediaType == .video }.count > 1 ||
+            tracks.contains { [.subtitle,.text,.closedCaption].contains($0.mediaType) }
         videoRate = Double(try await video.load(.estimatedDataRate))
         audioRate = Double(try await audio?.load(.estimatedDataRate) ?? 0)
         audioFormat = try await audio?.load(.formatDescriptions).first
         duration = try await source.load(.duration)
-        fps = try await video.load(.nominalFrameRate)
+        let nominal = try await video.load(.nominalFrameRate)
+        fps = nominal
+        let shortest = try? await video.load(.minFrameDuration).seconds
+        possibleVFR = shortest.map { $0.isFinite && $0 > 0 && nominal > 0 && 1/$0 > Double(nominal)*1.02 } ?? false
         transform = try await video.load(.preferredTransform)
         let rect = CGRect(origin:.zero,size:try await video.load(.naturalSize)).applying(transform)
         size = rect.standardized.size
         let format = try await video.load(.formatDescriptions).first
+        videoCodec = format?.mediaSubType.rawValue
         transfer = format.flatMap{ CMFormatDescriptionGetExtension($0,extensionKey:kCMFormatDescriptionExtension_TransferFunction) as? String } ?? ""
         hdr = transfer == AVVideoTransferFunction_ITU_R_2100_HLG || transfer == AVVideoTransferFunction_SMPTE_ST_2084_PQ
     }
@@ -52,6 +67,7 @@ struct Render {
     let registration:ActiveOutput
     let outputStamp:FileStamp
     let inputs:[FileStamp]
+    var saveOnly = false
     var ownsOutput:Bool { (try? FileStamp(output)) == outputStamp }
     var originalBytes:Int { inputs.reduce(0){ $0 + $1.size } }
     var bytes:Int { outputStamp.size }
@@ -87,7 +103,7 @@ struct Render {
 
     // Keep the source path occupied even if the process exits at the swap.
     func replaceOriginal(trash: (URL) throws -> URL = Files.trash) throws {
-        guard sources.count == 1, let source = sources.first, !hdr, bytes < originalBytes,
+        guard sources.count == 1, let source = sources.first, !hdr, !saveOnly, bytes < originalBytes,
               ["mov","mp4"].contains(source.pathExtension.lowercased()),
               source.pathExtension.lowercased() == output.pathExtension.lowercased(),
               source.deletingLastPathComponent().standardizedFileURL == output.deletingLastPathComponent().standardizedFileURL,
@@ -151,15 +167,13 @@ enum Encoder {
         source.pathExtension.lowercased() == "mp4" ? "mp4" : "mov"
     }
 
-    static func run(_ urls:[URL],quality:Int,cap:Int = 0,cq:Double? = nil,mbps:Double? = nil,allowSoftware:Bool = false,progress:@escaping @Sendable (Double)->Void) async throws -> Render {
+    static func run(_ urls:[URL],quality:Int,cap:Int = 0,cq:Double? = nil,mbps:Double? = nil,allowSoftware:Bool = false,expected:[FileStamp]? = nil,progress:@escaping @Sendable (Double)->Void) async throws -> Render {
         let inputs = try urls.map(FileStamp.init)
+        if let expected, inputs != expected { throw Problem(L("Source changed. Remove it and add it again.")) }
         var clips = [Clip]()
         for url in urls { clips.append(try await Clip(url)) }
         guard let first = clips.first else {throw Problem(L("Select a video first."))}
         let size = CGSize(width:clips.map(\.size.width).max()!,height:clips.map(\.size.height).max()!)
-        guard clips.allSatisfy({ ($0.size.width >= $0.size.height) == (first.size.width >= first.size.height) }) else {throw Problem(L("Merge landscape and portrait videos separately."))}
-        guard clips.allSatisfy({$0.hdr == first.hdr && (!$0.hdr || $0.transfer == first.transfer)}) else {throw Problem(L("Group clips by dynamic range."))}
-        guard clips.allSatisfy({abs($0.fps-first.fps)<0.01}) else { throw Problem(L("Group clips by frame rate.")) }
         let plan = try VideoPlan(clips,quality:quality,cap:cap)
         if let mbps, plan.estimate(mbps) == nil { throw Problem(L("Enter a positive rate below the source video rate. Re-encoding may increase size and reduce quality.")) }
         let timeline = AVMutableComposition()
@@ -258,13 +272,25 @@ enum Encoder {
         await writer.finishWriting()
         guard writer.status == .completed else {throw writer.error ?? Problem(L("Output failed."))}
         let check = try await Clip(out)
-        guard check.size == size,check.hdr == first.hdr,(!audio || check.audio != nil),abs(check.duration.seconds-time.seconds)<0.2 else {throw Problem(L("Output verification failed. Originals were preserved."))}
+        let invalid = Problem(L("Output verification failed. Originals were preserved."))
+        guard check.size == size, check.hdr == first.hdr, check.videoCodec == kCMVideoCodecType_HEVC,
+              check.audioTracks.count == (audio ? 1 : 0), abs(check.duration.seconds-time.seconds)<0.2,
+              abs(Double(check.fps)-plan.fps) <= max(0.5,1/time.seconds) else { throw invalid }
         let generator = AVAssetImageGenerator(asset:check.asset)
-        _ = try await generator.image(at:.zero)
+        let frame = 1/plan.fps
+        let tolerance = CMTime(seconds:frame*1.5,preferredTimescale:60000)
+        generator.requestedTimeToleranceBefore = tolerance
+        generator.requestedTimeToleranceAfter = tolerance
+        for second in [0,check.duration.seconds/2,max(0,check.duration.seconds-frame)] {
+            try Task.checkCancellation()
+            let sample = try await generator.image(at:CMTime(seconds:second,preferredTimescale:60000))
+            guard abs(sample.actualTime.seconds-second) <= tolerance.seconds + 0.001 else { throw invalid }
+        }
         try Task.checkCancellation()
+        guard try urls.map(FileStamp.init) == inputs else { throw Problem(L("Original changed and was preserved.")) }
         let stamp = try FileStamp(out)
         if let created, !created.sameFile(out) { throw Problem(L("Cannot verify file identity.")) }
-        let result = Render(sources:urls,output:out,hdr:first.hdr,registration:registration,outputStamp:stamp,inputs:inputs,size:size)
+        let result = Render(sources:urls,output:out,hdr:first.hdr,registration:registration,outputStamp:stamp,inputs:inputs,saveOnly:clips.contains { $0.saveOnly },size:size)
         done = true
         progress(1)
         return result
@@ -276,6 +302,9 @@ struct VideoPlan {
     let fps, sourceMbps, seconds, audioBps, suggested:Double
     init(_ clips:[Clip], quality:Int, cap:Int) throws {
         guard let first = clips.first, clips.allSatisfy({ $0.fps.isFinite && $0.fps > 0 && $0.duration.seconds.isFinite && $0.duration.seconds > 0 }) else { throw Problem(L("Missing duration or frame rate.")) }
+        guard clips.allSatisfy({ ($0.size.width >= $0.size.height) == (first.size.width >= first.size.height) }) else {throw Problem(L("Merge landscape and portrait videos separately."))}
+        guard clips.allSatisfy({$0.hdr == first.hdr && (!$0.hdr || $0.transfer == first.transfer)}) else {throw Problem(L("Group clips by dynamic range."))}
+        guard clips.allSatisfy({abs($0.fps-first.fps)<0.01}) else { throw Problem(L("Group clips by frame rate.")) }
         fps = min(Double(first.fps),cap > 0 ? Double(cap) : .infinity)
         let total = clips.reduce(0.0){ $0 + $1.duration.seconds }
         seconds = total
@@ -311,5 +340,48 @@ struct VideoPlan {
         let n = (mbps * 1e6 + audioBps) * seconds / 8
         guard (0.001...1000).contains(mbps), mbps < sourceMbps, n < Double(Int.max) else { return nil }
         return Int(n)
+    }
+}
+
+extension Clip {
+    var protectionNotice: String {
+        extraTracks ? L("Additional tracks or subtitles may be lost. Save As only.") :
+            L("Possible variable frame rate. Save As only.")
+    }
+
+    static func codec(_ code: FourCharCode) -> String {
+        let bytes = [24,16,8,0].map { UInt8(truncatingIfNeeded:code >> $0) }
+        guard bytes.allSatisfy({ (32...126).contains($0) }) else { return String(format:"0x%08X",code) }
+        let name = String(decoding:bytes,as:UTF8.self).trimmingCharacters(in:.whitespaces)
+        return ["hvc1":"HEVC (H.265)","hev1":"HEVC (H.265)","avc1":"H.264 (AVC)",
+                "apcn":"ProRes 422","apch":"ProRes 422 HQ","ap4h":"ProRes 4444","aac":"AAC",
+                "lpcm":"PCM","av01":"AV1","vp09":"VP9"][name] ?? name
+    }
+
+    func infoFields() async -> [(String,String)] {
+        var fields = [(String,String)]()
+        if let code = videoCodec { fields.append((L("Video codec"),Self.codec(code))) }
+        if let time = MediaTime.label(duration.seconds) { fields.append((L("Duration"),time)) }
+        if let rate = MediaDetails(pixels:size,fps:fps).frameRate { fields.append((L("Frame rate"),rate)) }
+        if videoRate > 0 { fields.append((L("Video bitrate"),String(format:"%.2f Mbps",videoRate/1e6))) }
+        if !transfer.isEmpty { fields.append((L("Transfer function"),(hdr ? "HDR · " : "") + transfer)) }
+        fields.append((L("Audio tracks"),String(audioTracks.count)))
+        for (index,track) in audioTracks.enumerated() {
+            guard let format = try? await track.load(.formatDescriptions).first else { continue }
+            var parts = [Self.codec(format.mediaSubType.rawValue)]
+            if let data = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee {
+                parts += [String(format:"%.4g kHz",data.mSampleRate/1000), "\(data.mChannelsPerFrame) ch"]
+            }
+            if let bps = try? await track.load(.estimatedDataRate), bps > 0 { parts.append(String(format:"%.0f kbps",bps/1000)) }
+            fields.append((L("Audio") + " \(index+1)",parts.joined(separator:" · ")))
+        }
+        if let metadata = try? await asset.load(.commonMetadata) {
+            for (key,label) in [(AVMetadataKey.commonKeyMake,L("Manufacturer")),(.commonKeyModel,L("Camera")),
+                                (.commonKeyCreationDate,L("Capture Time")),(.commonKeySoftware,L("Software"))] {
+                if let entry = metadata.first(where:{ $0.commonKey == key }),
+                   let text = try? await entry.load(.stringValue), !text.isEmpty { fields.append((label,text)) }
+            }
+        }
+        return fields
     }
 }

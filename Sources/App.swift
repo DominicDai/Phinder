@@ -198,7 +198,7 @@ struct Desktop:View {
                             .help(saved ? L("Already added. Right-click the favorite to remove it.") : L("Add the current folder to Favorites"))
                         }
                         Section(L("Volumes")) {
-                            ForEach(Files.fm.mountedVolumeURLs(includingResourceValuesForKeys:nil,options:.skipHiddenVolumes) ?? [],id:\.self) { place($0,"externaldrive") }
+                            VolumeList(w:w) { place($0,"externaldrive") }
                         }
                     }.listStyle(.sidebar).navigationSplitViewColumnWidth(min:145,ideal:175,max:250)
                 } detail: {

@@ -11,9 +11,9 @@ import UniformTypeIdentifiers
         let writer = CGImageDestinationCreateWithURL(file as CFURL,UTType.jpeg.identifier as CFString,1,nil)!
         let tags: [CFString:Any] = [
             kCGImagePropertyOrientation:6,
-            kCGImagePropertyTIFFDictionary:[kCGImagePropertyTIFFModel:"Test Camera"],
+            kCGImagePropertyTIFFDictionary:[kCGImagePropertyTIFFModel:"Test Camera",kCGImagePropertyTIFFMake:"Phinder Lab"],
             kCGImagePropertyExifDictionary:[kCGImagePropertyExifFNumber:2.8,kCGImagePropertyExifISOSpeedRatings:[200],
-                                            kCGImagePropertyExifExposureTime:0.008] as [CFString:Any]
+                                            kCGImagePropertyExifExposureTime:0.008,kCGImagePropertyExifFocalLenIn35mmFilm:50,kCGImagePropertyExifExposureBiasValue:0.5] as [CFString:Any]
         ]
         CGImageDestinationAddImage(writer,context.makeImage()!,tags as CFDictionary)
         precondition(CGImageDestinationFinalize(writer))
@@ -26,6 +26,7 @@ import UniformTypeIdentifiers
         precondition(info.pixels == CGSize(width:900,height:1600))
         let labels = info.fields.map { $0.1 }
         precondition(labels.contains("Test Camera") && labels.contains("ISO 200") && labels.contains("1/125 s"))
+        precondition(labels.contains("Phinder Lab") && labels.contains("50 mm") && labels.contains("+0.5 EV"))
         let small = PhotoInfo.decode(file,maxPixels:800)!
         let full = PhotoInfo.decode(file,maxPixels:1600)!
         precondition(small.width == 450 && small.height == 800)

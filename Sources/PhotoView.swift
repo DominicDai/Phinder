@@ -30,6 +30,22 @@ struct PhotoInfo {
         if let focal = exif?[kCGImagePropertyExifFocalLength] as? Double {
             values.append((L("Focal Length"),String(format:"%.4g mm",focal)))
         }
+        if let make = tiff?[kCGImagePropertyTIFFMake] as? String { values.append((L("Manufacturer"),make)) }
+        if let focal = exif?[kCGImagePropertyExifFocalLenIn35mmFilm] as? Int, focal > 0 {
+            values.append((L("35 mm equivalent"),"\(focal) mm"))
+        }
+        if let bias = exif?[kCGImagePropertyExifExposureBiasValue] as? Double {
+            values.append((L("Exposure bias"),String(format:"%+.3g EV",bias)))
+        }
+        if let wb = exif?[kCGImagePropertyExifWhiteBalance] as? Int, (0...1).contains(wb) {
+            values.append((L("White balance"),wb == 0 ? L("Automatic") : L("Manual")))
+        }
+        if let flash = exif?[kCGImagePropertyExifFlash] as? Int {
+            values.append((L("Flash"),flash & 1 == 1 ? L("Fired") : L("Did not fire")))
+        }
+        if let profile = info[kCGImagePropertyProfileName] as? String { values.append((L("Color profile"),profile)) }
+        if let depth = info[kCGImagePropertyDepth] as? Int { values.append((L("Bit depth"),"\(depth) bit")) }
+        if let software = tiff?[kCGImagePropertyTIFFSoftware] as? String { values.append((L("Software"),software)) }
         fields = values
     }
 

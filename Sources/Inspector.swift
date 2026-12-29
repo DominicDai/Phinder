@@ -38,41 +38,56 @@ struct FileDetails: View {
     let item: Item
     @Environment(\.dismiss) private var dismiss
     @State private var dimensions: String?
-    @State private var photo: PhotoInfo?
+    @State private var fields = [(String,String)]()
+    @State private var reading = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Thumbnail(item: item).frame(width: 64, height: 64)
-                Text(item.name).font(.title3.bold()).textSelection(.enabled)
+                Text(item.name).font(.title3.bold()).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
             }
             Divider()
-            let values = try? item.url.resourceValues(forKeys: [.creationDateKey, .localizedTypeDescriptionKey])
-            LabeledContent(L("Kind"), value: values?.localizedTypeDescription ?? "—")
-            if !item.folder {
-                LabeledContent(L("Size"), value: ByteCountFormatter.string(fromByteCount: Int64(item.size), countStyle: .file))
-            }
-            if let dimensions { LabeledContent(L("Resolution"), value: dimensions) }
-            if let photo {
-                ForEach(photo.fields.indices, id: \.self) { i in
-                    LabeledContent(photo.fields[i].0, value:photo.fields[i].1)
-                }
-            }
-            LabeledContent(L("Created"), value: values?.creationDate?.formatted() ?? "—")
-            LabeledContent(L("Modified"), value: item.date == .distantPast ? "—" : item.date.formatted())
-            Text(item.url.path).textSelection(.enabled).foregroundStyle(.secondary)
+            ScrollView {
+                VStack(alignment:.leading,spacing:10) {
+                    let values = try? item.url.resourceValues(forKeys: [.creationDateKey, .localizedTypeDescriptionKey])
+                    LabeledContent(L("Kind"), value: values?.localizedTypeDescription ?? "—")
+                    if !item.folder {
+                        LabeledContent(L("Size"), value: ByteCountFormatter.string(fromByteCount: Int64(item.size), countStyle: .file))
+                    }
+                    LabeledContent(L("Created"), value: values?.creationDate?.formatted() ?? "—")
+                    LabeledContent(L("Modified"), value: item.date == .distantPast ? "—" : item.date.formatted())
+                    Text(item.url.path).textSelection(.enabled).foregroundStyle(.secondary)
+                    if item.photo || item.video {
+                        Divider()
+                        Text(item.photo ? L("Photo details") : L("Video details")).font(.headline)
+                        if reading { ProgressView().controlSize(.small) }
+                        else if dimensions == nil { Text(L("Metadata unavailable")).foregroundStyle(.secondary) }
+                        if let dimensions { LabeledContent(L("Resolution"), value:dimensions) }
+                        ForEach(fields.indices,id:\.self) { i in
+                            LabeledContent(fields[i].0) {
+                                Text(verbatim:fields[i].1).multilineTextAlignment(.trailing)
+                            }
+                        }
+                    }
+                }.frame(maxWidth:.infinity,alignment:.leading).textSelection(.enabled).padding(.trailing,8)
+            }.scrollBounceBehavior(.basedOnSize)
+            Divider()
             HStack {
                 Button(L("Copy Path")) { PathBar.copy(item.url.path) }
                 Spacer()
                 Button(L("Done")) { dismiss() }.keyboardShortcut(.defaultAction)
             }
-        }.padding(22).frame(width: 420)
-        .task {
+        }.padding(22).frame(width: 456,height:item.video || item.photo ? 500 : 340)
+        .task(id:item) {
+            defer { reading = false }
             if item.photo {
-                photo = await Task.detached { PhotoInfo(item.url) }.value
+                let photo = await Task.detached { PhotoInfo(item.url) }.value
+                fields = photo?.fields ?? []
                 if let size = photo?.pixels { dimensions = "\(Int(size.width)) × \(Int(size.height))" }
             } else if item.video, let clip = try? await Clip(item.url) {
                 dimensions = "\(Int(clip.size.width)) × \(Int(clip.size.height))"
+                fields = await clip.infoFields()
             }
         }
     }

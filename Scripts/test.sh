@@ -30,6 +30,8 @@ for cpu in "$@"; do
     "$dir/photo"
     swiftc "${flags[@]}" Sources/Language.swift Sources/{Files,Workspace,Layout}.swift Tests/LayoutChecks.swift -o "$dir/layout"
     "$dir/layout"
+    swiftc "${flags[@]}" Sources/{Language,Files,Workspace,Layout,Volumes}.swift Tests/VolumeChecks.swift -o "$dir/volume"
+    "$dir/volume"
     swiftc "${flags[@]}" Sources/{Language,Files,Workspace,Layout}.swift Tests/ResizeChecks.swift -o "$dir/resize"
     "$dir/resize"
     swiftc "${flags[@]}" Sources/{Language,Files,Workspace,Layout,Preferences,Session}.swift Tests/SessionChecks.swift -o "$dir/session"

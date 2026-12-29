@@ -165,6 +165,13 @@ import SwiftUI
         let fallback = false
         #endif
         let sourceClip = try await Clip(url)
+        let fields = await sourceClip.infoFields().map { $0.1 }
+        precondition(fields.contains("H.264 (AVC)") && fields.contains("00:01") && !sourceClip.saveOnly)
+        do {
+            _ = try await Encoder.run([url],quality:1,expected:[]){ _ in }
+            preconditionFailure("changed source accepted")
+        } catch { precondition(error.localizedDescription == L("Source changed. Remove it and add it again.")) }
+        print("PASS codec, duration and source recheck")
         let plan = try VideoPlan([sourceClip],quality:1,cap:24)
         let target = plan.sourceMbps / 2
         precondition(plan.fps == 24 && plan.suggested == 2.5 && plan.audioBps == 0)
@@ -220,6 +227,15 @@ import SwiftUI
             let session = AVAssetExportSession(asset:mix,presetName:AVAssetExportPresetPassthrough)!
             try await session.export(to:movie,as:.mov)
             let before = try await Clip(movie)
+            let audioFields = await before.infoFields()
+            precondition(audioFields.contains { $0.1.contains("AAC") && $0.1.contains("kHz") })
+            let second = mix.addMutableTrack(withMediaType:.audio,preferredTrackID:kCMPersistentTrackID_Invalid)!
+            try second.insertTimeRange(CMTimeRange(start:.zero,duration:sourceClip.duration),of:soundTrack,at:.zero)
+            let dual = root.appendingPathComponent("dual-\(bitrate).mov")
+            try await AVAssetExportSession(asset:mix,presetName:AVAssetExportPresetPassthrough)!.export(to:dual,as:.mov)
+            let doubleAudio = try await Clip(dual)
+            precondition(doubleAudio.audioTracks.count == 2 && doubleAudio.saveOnly)
+            print("PASS dual audio protection and AAC metadata")
             let encoded = try await Encoder.run([movie],quality:1,allowSoftware:fallback){_ in}
             defer { try? Files.fm.removeItem(at:encoded.output) }
             let after = try await Clip(encoded.output)

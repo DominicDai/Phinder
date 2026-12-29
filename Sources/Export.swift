@@ -15,6 +15,11 @@ private struct OutputOptions {
     }
 }
 
+private struct EncodingProgress:View {
+    @Binding var value:Double
+    var body:some View { ProgressView(value:value) }
+}
+
 struct Export:View {
     let queue:Workshop
     private var urls:[URL] { queue.urls }
@@ -154,6 +159,7 @@ struct Export:View {
     var body: some View {
         @Bindable var model = queue
         let eligible = ready
+        let lockedURLs = Set(pending.joined())
         VStack(spacing:12) {
             controls.disabled(queue.active)
             if queue.active {
@@ -176,7 +182,7 @@ struct Export:View {
                         Button(L("Encoded preview")) { queue.preview?.makeKeyAndOrderFront(nil) }.buttonStyle(.borderedProminent)
                     } else {
                         Text(LF("Encoding · %d remaining",pending.count))
-                        ProgressView(value:progress)
+                        EncodingProgress(value:$progress)
                         Button(L("Cancel Task")) { job?.cancel() }
                     }
                 }.padding(12).background(.quaternary,in:RoundedRectangle(cornerRadius:10))
@@ -187,7 +193,7 @@ struct Export:View {
                 if !urls.isEmpty {
                     List {
                         ForEach(urls,id:\.self) { url in
-                            let locked = pending.contains { $0.contains(url) }
+                            let locked = lockedURLs.contains(url)
                             VStack(alignment:.leading,spacing:7) {
                                 HStack {
                                     if !queue.active { Image(systemName:"line.3.horizontal").foregroundStyle(.tertiary) }
@@ -204,6 +210,9 @@ struct Export:View {
                                     Button { remove(url) } label:{ Image(systemName:"xmark.circle.fill").font(.title3) }
                                         .buttonStyle(.borderless).foregroundStyle(.secondary).disabled(locked)
                                         .help(L("Remove from queue")).accessibilityLabel(L("Remove from queue"))
+                                }
+                                if let clip = clips[url], clip.saveOnly {
+                                    Text(clip.protectionNotice).font(.caption).foregroundStyle(.orange)
                                 }
                                 if !merged { details([url]).disabled(locked) }
                             }.padding(.vertical,7)
@@ -279,7 +288,8 @@ struct Export:View {
             do {
                 let config = settings(group).wrappedValue
                 let target = abr ? config.rate(try plan(group)) : nil
-                let rendered = try await Encoder.run(group,quality:config.preset,cap:config.cap,cq:config.value,mbps:target,allowSoftware:allowSoftware){value in Task { @MainActor in progress=value }}
+                let expected = group.compactMap { clips[$0]?.sourceStamp }
+                let rendered = try await Encoder.run(group,quality:config.preset,cap:config.cap,cq:config.value,mbps:target,allowSoftware:allowSoftware,expected:expected){value in Task { @MainActor in progress=value }}
                 result = rendered
                 queue.present(rendered) {
                     guard result?.output == rendered.output else { return }
@@ -343,6 +353,7 @@ struct OutputPreview:View {
                         .foregroundStyle(.green).fontWeight(.medium)
                 }
             }
+            if r.saveOnly { Text(L("Some tracks or frame timings may change. Save As only.")).foregroundStyle(.orange) }
             if r.hdr { Text(L("HDR requires Save As and may lose dynamic metadata.")).foregroundStyle(.orange) }
             if !message.isEmpty { Text(message).font(.callout).foregroundStyle(.secondary).lineLimit(2).textSelection(.enabled).help(message) }
             Divider()
@@ -354,13 +365,13 @@ struct OutputPreview:View {
                 } else if saved != nil {
                     Button(L("Keep Originals")){next()}.buttonStyle(.borderedProminent)
                     Spacer()
-                    Button(L("Choose Originals to Trash…")){confirm=true}.disabled(r.hdr || w.busy)
+                    Button(L("Choose Originals to Trash…")){confirm=true}.disabled(r.saveOnly || r.hdr || w.busy)
                 } else {
                     Button(L("Discard Output")){next()}
                     Spacer()
                     if !merged {
                         Button(L("Replace Original")){replace(r)}
-                            .disabled(r.hdr || !["mov","mp4"].contains(r.sources[0].pathExtension.lowercased()) || r.bytes>=r.originalBytes)
+                            .disabled(r.saveOnly || r.hdr || !["mov","mp4"].contains(r.sources[0].pathExtension.lowercased()) || r.bytes>=r.originalBytes)
                     }
                     Button(L("Save As…")){save(r)}.buttonStyle(.borderedProminent)
                 }
@@ -378,7 +389,7 @@ struct OutputPreview:View {
         }
         .confirmationDialog(L("Move these originals to the Trash?"),isPresented:$confirm) {
             Button(L("Move to Trash"),role:.destructive) {
-                guard saved?.unchanged == true else {
+                guard !r.saveOnly, !r.hdr, saved?.unchanged == true else {
                     message = L("Saved video changed or is missing. Originals were preserved.")
                     return
                 }
