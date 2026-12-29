@@ -24,6 +24,7 @@ struct Export:View {
     @State private var result:Render?
     @State private var job:Task<Void,Never>?
     @State private var progress = 0.0
+    @State private var pausedForError = false
     @State private var message = ""
     @State private var allowSoftware = false
     @State private var abr = false
@@ -157,7 +158,18 @@ struct Export:View {
             controls.disabled(queue.active)
             if queue.active {
                 HStack(spacing:12) {
-                    if result != nil {
+                    if pausedForError {
+                        Text(pending.first?.first?.lastPathComponent ?? "").lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Button(L("Stop Queue")) { stopQueue() }
+                        if !merged {
+                            Button(L("Skip")) {
+                                pending.removeFirst()
+                                start()
+                            }
+                        }
+                        Button(L("Retry")) { start() }.buttonStyle(.borderedProminent)
+                    } else if result != nil {
                         Image(systemName:"checkmark.circle.fill").foregroundStyle(.green)
                         Text(pending.first?.first?.lastPathComponent ?? "").lineLimit(1)
                         Spacer()
@@ -220,7 +232,7 @@ struct Export:View {
             }
             HStack {
                 Toggle(L("Allow software encoding if hardware is unavailable (slower)"),isOn:$allowSoftware)
-                    .controlSize(.small).disabled(queue.active)
+                    .controlSize(.small).disabled(queue.active && !pausedForError)
                 Spacer()
                 Text(LF("%d ready of %d",eligible.count,groups.count)).foregroundStyle(.secondary).monospacedDigit()
                 Button(L("Start")) {
@@ -251,9 +263,18 @@ struct Export:View {
             }
         }
     }
+    private func stopQueue() {
+        pausedForError = false
+        pending.removeAll()
+        queue.active = false
+        message = ""
+    }
+
     func start(){
+        pausedForError = false
+        message = ""
         guard let group=pending.first else { queue.active=false;return }
-        message="";progress=0
+        progress=0
         job = Task {
             do {
                 let config = settings(group).wrappedValue
@@ -269,8 +290,13 @@ struct Export:View {
                     start()
                 }
             } catch {
-                message=Task.isCancelled ? L("Canceled. Originals unchanged.") : error.localizedDescription
-                pending.removeAll(); queue.active=false
+                if Task.isCancelled {
+                    stopQueue()
+                    message = L("Canceled. Originals unchanged.")
+                } else {
+                    pausedForError = true
+                    message = error.localizedDescription
+                }
             }
             job=nil
         }

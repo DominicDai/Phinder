@@ -2,6 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 bash Scripts/check-version.sh
+export PYTHONPATH="$PWD/.build/installer/lib${PYTHONPATH:+:$PYTHONPATH}"
+if ! python3 -c "import ds_store, mac_alias" 2>/dev/null; then
+    python3 -m pip install --target .build/installer/lib --only-binary=:all: ds-store==1.3.1 mac-alias==2.2.2
+fi
 bash Scripts/build.sh
 app=.build/Phinder.app
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
@@ -11,9 +15,14 @@ cleanup() {
     if [[ -n "$mountpoint" ]] && mount | grep -F " on $mountpoint (" >/dev/null; then
         hdiutil detach "$mountpoint" || return 1
     fi
+    if mount | grep -F " on $PWD/$stage/" >/dev/null; then
+        echo "Mounted image still in $stage, preserving staging directory." >&2
+        return 1
+    fi
     rm -rf "$stage"
 }
 trap cleanup EXIT
+swift -module-cache-path .build/modules Scripts/Installer.swift "$stage"
 for cpu in arm64 x86_64; do
     case "$cpu" in
         arm64) label=AppleSilicon ;;
@@ -35,13 +44,14 @@ for cpu in arm64 x86_64; do
 
     # Build the image from the verified ZIP contents so both downloads match.
     ln -s /Applications "$dir/unpacked/Applications"
-    hdiutil create -quiet -fs HFS+ -format UDZO -volname "Phinder $version $label" \
-        -srcfolder "$dir/unpacked" "$dir/app.dmg"
+    bash Scripts/installer-image.sh "$dir" "Phinder $version $label"
     hdiutil verify -quiet "$dir/app.dmg"
     mountpoint="$PWD/$dir/mounted"
     mkdir "$mountpoint"
     hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mountpoint" "$dir/app.dmg"
     [[ "$(readlink "$mountpoint/Applications")" == /Applications ]]
+    python3 Scripts/installer-layout.py "$mountpoint" verify
+    cmp "$stage/Install.gif" "$mountpoint/Install.gif"
     ditto "$mountpoint/Phinder.app" "$dir/installed/Phinder.app"
     hdiutil detach -quiet "$mountpoint"
     mountpoint=""

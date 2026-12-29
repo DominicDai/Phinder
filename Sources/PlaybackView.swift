@@ -28,6 +28,7 @@ struct PairedPreview: View {
     let output: AVPlayer
     let height: CGFloat
     @State private var position = 0.0
+    @State private var duration = 0.0
     @State private var ready = false
     @State private var dragging = false
     @State private var playing = false
@@ -82,11 +83,19 @@ struct PairedPreview: View {
                     Label(playing ? L("Pause") : L("Play in Sync"),systemImage:playing ? "pause.fill" : "play.fill")
                         .frame(minWidth:105)
                 }.keyboardShortcut(.space,modifiers:[])
+                Text(MediaTime.label(position * duration, hours:duration >= 3600) ?? "--:--")
+                    .foregroundStyle(Color.accentColor)
+                    .font(.system(.callout,design:.rounded).weight(.semibold)).monospacedDigit()
+                    .padding(.horizontal,8).padding(.vertical,3)
+                    .background(Color.accentColor.opacity(0.11),in:Capsule())
                 Slider(value:$position,in:0...1,onEditingChanged:{ editing in
                     dragging = editing
                     if editing { resume = playing; pause() }
                     else { move(play:resume) }
                 })
+                Text(MediaTime.label(duration) ?? "--:--")
+                    .font(.system(.callout,design:.rounded)).monospacedDigit()
+                    .foregroundStyle(.secondary)
             }.disabled(!ready)
         }
         .task {
@@ -94,6 +103,9 @@ struct PairedPreview: View {
                 if original.status == .failed || output.status == .failed { return }
                 do { try await Task.sleep(for:.milliseconds(100)) } catch { return }
             }
+            guard let seconds = try? await output.currentItem?.asset.load(.duration).seconds,
+                  seconds.isFinite, seconds > 0, !Task.isCancelled else { return }
+            duration = seconds
             ready = true
             observer = output.addPeriodicTimeObserver(forInterval:CMTime(value:1,timescale:10),queue:.main) { time in
                 guard !dragging, playing, let duration = output.currentItem?.duration.seconds,

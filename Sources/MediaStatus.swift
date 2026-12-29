@@ -1,9 +1,19 @@
 import SwiftUI
 import AVFoundation
 
+enum MediaTime {
+    static func label(_ seconds: Double, hours: Bool = false) -> String? {
+        guard seconds.isFinite, seconds >= 0, seconds < Double(Int.max) else { return nil }
+        let total = Int(seconds)
+        let tail = String(format:"%02d:%02d",total / 60 % 60,total % 60)
+        return hours || total >= 3600 ? "\(total / 3600):" + tail : tail
+    }
+}
+
 struct MediaDetails {
     let pixels: CGSize
     let fps: Float?
+    var duration: Double? = nil
 
     static func read(_ item: Item) async -> Self? {
         var attributes = stat()
@@ -19,7 +29,8 @@ struct MediaDetails {
               let transform = try? await track.load(.preferredTransform),
               !Task.isCancelled else { return nil }
         let pixels = CGRect(origin:.zero,size:size).applying(transform).standardized.size
-        return Self(pixels:pixels, fps:try? await track.load(.nominalFrameRate))
+        return Self(pixels:pixels, fps:try? await track.load(.nominalFrameRate),
+                    duration:try? await asset.load(.duration).seconds)
     }
 
     var resolution: String? {
@@ -51,6 +62,14 @@ struct MediaStatus: View {
         let prefix = size + separator + L("Modified") + " "
         let summary = date.isEmpty ? size : prefix + date
         ViewThatFits(in:.horizontal) {
+            if item.video, let seconds = details?.duration, let time = MediaTime.label(seconds) {
+                let specs = [details?.resolution,details?.frameRate,time].compactMap { $0 }.joined(separator:separator)
+                Text(verbatim:summary + separator + specs).fixedSize()
+                Text(verbatim:size + separator + specs).fixedSize()
+                Text(verbatim:specs).fixedSize()
+                Text(verbatim:size + separator + time).fixedSize()
+                Text(verbatim:time).fixedSize()
+            }
             if let pixels = details?.resolution {
                 if let fps = details?.frameRate {
                     Text(verbatim:summary + separator + pixels + separator + fps).fixedSize()

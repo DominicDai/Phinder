@@ -146,6 +146,9 @@ import SwiftUI
         guard let item = try Item.scan(root).first(where: { $0.name == url.lastPathComponent }) else { throw Problem("Missing test video") }
         let details = await MediaDetails.read(item)
         precondition(details?.resolution == "640 × 360" && details?.frameRate == "30 FPS")
+        precondition(details?.duration.map { MediaTime.label($0) == "00:01" } == true)
+        precondition(MediaTime.label(3599.99) == "59:59" && MediaTime.label(3600) == "1:00:00")
+        precondition(MediaTime.label(65,hours:true) == "0:01:05" && MediaTime.label(.nan) == nil)
         let rate = MediaDetails(pixels:.zero, fps:59.94).frameRate
         precondition(rate == "59.94 FPS" || rate == "59,94 FPS")
         print("PASS video status resolution and fractional FPS")

@@ -21,7 +21,7 @@ import UniformTypeIdentifiers
         let info = PhotoInfo(file)!
         let item = Item(url:file,folder:false,photo:true,video:false,date:Date(),size:original.count,name:file.lastPathComponent)
         let details = await MediaDetails.read(item)
-        precondition(details?.resolution == "900 × 1600" && details?.frameRate == nil)
+        precondition(details?.resolution == "900 × 1600" && details?.frameRate == nil && details?.duration == nil)
         print("PASS photo status orientation")
         precondition(info.pixels == CGSize(width:900,height:1600))
         let labels = info.fields.map { $0.1 }
