@@ -428,19 +428,29 @@ struct Browser:View {
             Button(L("Copy Path")) { PathBar.copy(p.batch(for:item.url).map(\.path).joined(separator:"\n")) }
             if !item.folder {
                 Menu(L("Open With")) {
-                    ForEach(NSWorkspace.shared.urlsForApplications(toOpen:item.url), id: \.self) { app in
-                        Button(Files.fm.displayName(atPath:app.path)) {
-                            NSWorkspace.shared.open([item.url], withApplicationAt:app, configuration:.init()) { _, error in
-                                if let error { Task { @MainActor in w.message = error.localizedDescription } }
-                            }
-                        }
-                    }
+                    OpenWithItems(url:item.url) { w.message = $0.localizedDescription }
                 }
             }
             Divider()
             Button(L("Rename")){activate();p.selected=[item.url];DispatchQueue.main.async { w.renameURL=item.url }}
             Button(L("Copy")){w.active=index;p.selected=Set(p.batch(for:item.url));w.copy(false)}
             Button(LF("Move to Trash (%d)",p.batch(for:item.url).count)){w.active=index;w.perform(.trash,p.batch(for:item.url))}
+        }
+    }
+}
+
+// Keep Launch Services queries out of the grid's fileCell construction.
+private struct OpenWithItems: View {
+    let url: URL
+    let report: (Error) -> Void
+
+    var body: some View {
+        ForEach(NSWorkspace.shared.urlsForApplications(toOpen: url), id: \.self) { app in
+            Button(Files.fm.displayName(atPath: app.path)) {
+                NSWorkspace.shared.open([url], withApplicationAt: app, configuration: .init()) { _, error in
+                    if let error { Task { @MainActor in report(error) } }
+                }
+            }
         }
     }
 }
