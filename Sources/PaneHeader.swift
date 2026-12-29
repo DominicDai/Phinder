@@ -36,7 +36,7 @@ struct PaneHeader: View {
                             Text(Files.fm.displayName(atPath:p.dir.path)).fontWeight(highlighted ? .semibold : .medium)
                                 .lineLimit(1).truncationMode(.middle)
                         }.frame(maxWidth:.infinity,alignment:.leading)
-                    }.menuStyle(.borderlessButton).help(p.dir.path)
+                    }.menuStyle(.borderlessButton).frame(minWidth:0,maxWidth:.infinity,alignment:.leading).help(p.dir.path)
                 }
                 if !p.query.isEmpty {
                     Button { activate(); p.query = "" } label: {

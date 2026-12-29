@@ -62,7 +62,12 @@ struct BrowserRecord: Codable {
             if views.count == record.splits.count {
                 for (view,ratios) in zip(views,record.splits) where ratios.count == view.arrangedSubviews.count-1 {
                     for (index,ratio) in ratios.enumerated() where ratio > 0 && ratio < 1 {
-                        view.setPosition(ratio * (view.isVertical ? view.bounds.width : view.bounds.height),ofDividerAt:index)
+                        let length = view.isVertical ? view.bounds.width : view.bounds.height
+                        let low = view.minPossiblePositionOfDivider(at:index)
+                        let high = view.maxPossiblePositionOfDivider(at:index)
+                        if low <= high {
+                            view.setPosition(min(high,max(low,ratio * length)),ofDividerAt:index)
+                        }
                     }
                 }
             }

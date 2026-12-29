@@ -97,3 +97,35 @@ extension Pane {
         return visible.compactMap { selected.contains($0.url) ? $0.url : nil }
     }
 }
+
+// Keep a previously dragged split's ideal size out of NavigationSplitView's
+// minimum size calculation. Reserve space for every sibling, even on restore.
+struct PaneColumns<Panel: View>: View {
+    let count: Int
+    @ViewBuilder let panel: (Int) -> Panel
+    private var columns: Int { (count + 1) / 2 }
+
+    var body: some View {
+        GeometryReader { area in
+            HSplitView {
+                ForEach(0..<columns, id: \.self) { col in
+                    VSplitView {
+                        let first = max(0, col * 2 - count % 2)
+                        panel(first)
+                        if count.isMultiple(of: 2) || col > 0 { panel(first + 1) }
+                    }
+                    .frame(minWidth: PaneSizing.width,
+                           maxWidth: .infinity)
+                }
+            }
+            .frame(width: area.size.width, height: area.size.height)
+        }
+        .frame(minWidth: PaneSizing.reserved(columns) - 1)
+    }
+}
+
+enum PaneSizing {
+    static let width: CGFloat = 218
+    static let height: CGFloat = 185
+    static func reserved(_ columns: Int) -> CGFloat { CGFloat(columns) * (width + 1) }
+}

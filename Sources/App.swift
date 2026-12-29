@@ -202,14 +202,8 @@ struct Desktop:View {
                         }
                     }.listStyle(.sidebar).navigationSplitViewColumnWidth(min:145,ideal:175,max:250)
                 } detail: {
-                    HSplitView {
-                        ForEach(0..<((w.count+1)/2),id:\.self) { col in
-                            VSplitView {
-                                let first = w.count % 2 == 1 ? max(0,col*2-1) : col*2
-                                panel(first).id(ObjectIdentifier(w.panes[first]))
-                                if w.count % 2 == 0 || col > 0 { panel(first+1).id(ObjectIdentifier(w.panes[first+1])) }
-                            }
-                        }
+                    PaneColumns(count:w.count) { index in
+                        panel(index).id(ObjectIdentifier(w.panes[index]))
                     }
                 }
             }
@@ -322,9 +316,9 @@ struct Browser:View {
                         Text(LF("%d selected",p.selected.count)).font(.caption).foregroundStyle(selectionColor)
                     }
                 }
-                if p.grid {Slider(value:$p.width,in:72...188).frame(width:90).controlSize(.small)}
+                if p.grid {Slider(value:$p.width,in:72...188).frame(minWidth:55,idealWidth:75,maxWidth:90).controlSize(.small).layoutPriority(-1)}
             }.lineLimit(1).padding(8)
-        }.frame(minWidth:218,maxWidth:.infinity,minHeight:185,maxHeight:.infinity)
+        }.frame(minWidth:PaneSizing.width,maxWidth:.infinity,minHeight:PaneSizing.height,maxHeight:.infinity)
         .background(Color(nsColor:.textBackgroundColor))
         .overlay {
             if over && !w.busy {
