@@ -1,86 +1,92 @@
 # Phinder
 
-A native macOS 15+ multi-pane file manager for reviewing photos and processing videos. Build with Swift using `bash Scripts/build.sh`. Test with copies of your media. Intel hardware validation is pending.
+Phinder 是一款 macOS 文件管理器，适合在多个文件夹之间整理照片和视频。你可以把源目录和归档目录并排打开，查看照片细节，按拍摄时间给视频改名，或在压缩前后对比画面。直接打开已有文件夹即可，无需导入图库。
 
-[MIT license](LICENSE) for code and documentation. [App icon excluded](Assets/README.md).
+当前版本 0.4.8 · 构建 30 · 需要 macOS 15 或更高版本 · 支持简体中文和英文
 
-macOS 原生文件管理与照片、视频整理工具。当前版本 0.4.8 （构建 29）为预发布版，建议先用素材副本试用。
+[版本说明与校验值](https://github.com/DominicDai/Phinder/releases/tag/v0.4.8) · [反馈问题](https://github.com/DominicDai/Phinder/issues) · [English quick start](#english-quick-start)
 
-**[产品与版本迭代手册](docs/PRODUCT.md)** · [精简迭代计划与验收条件](docs/PRODUCT.md#下一步与验收条件) · 版本记录、开发入口、换机与 GitHub 发布流程。
+## 下载安装
 
-默认英文。在 Phinder → Settings…（`⌘,`）→ Language 选择简体中文，重启后生效。各窗口共享语言、筛选计数、视频悬停预览和默认压缩画质，恢复默认会将语言设为英文。
+打开苹果菜单  →「关于本机」，根据芯片或处理器选择一行。推荐下载 DMG，ZIP 内的应用与对应 DMG 相同。
 
-**启动恢复** 默认开启。在 Phinder → 设置（⌘,）→ 浏览 → 启动时恢复上次窗口（Reopen windows on launch）中管理。升级首次启动没有新格式记录时打开个人目录。按 ⌘Q 退出再启动可恢复浏览窗口、目录和面板布局。⌘N 始终新建窗口。关闭选项会清除恢复记录，不影响当前窗口或收藏。不会恢复搜索、选区、撤销、弹窗或转码任务。
+| 你的 Mac | DMG 安装包 | ZIP 压缩包 |
+| --- | --- | --- |
+| Apple 芯片（M 系列） | [下载 Apple Silicon DMG](https://github.com/DominicDai/Phinder/releases/download/v0.4.8/Phinder-0.4.8-AppleSilicon-arm64.dmg) | [下载 arm64 ZIP](https://github.com/DominicDai/Phinder/releases/download/v0.4.8/Phinder-0.4.8-AppleSilicon-arm64.zip) |
+| Intel 处理器 | [下载 Intel DMG](https://github.com/DominicDai/Phinder/releases/download/v0.4.8/Phinder-0.4.8-Intel-x86_64.dmg) | [下载 x86_64 ZIP](https://github.com/DominicDai/Phinder/releases/download/v0.4.8/Phinder-0.4.8-Intel-x86_64.zip) |
 
-## 下载与升级
+> **安装前请注意**
+> 应用仅使用临时签名，未经 Apple 公证，macOS 可能阻止打开。Intel 版本已通过 Rosetta 测试，尚未在 Intel Mac 上验证。请先用素材副本试用，重要原件保留独立备份。
 
-在 [GitHub Releases](https://github.com/DominicDai/Phinder/releases) 按“关于本机”中的芯片下载 DMG 或 ZIP，任选其一。M 系列选 AppleSilicon-arm64，Intel 选 Intel-x86_64。需要 macOS 15 或更高版本。预发布包仅作临时签名，未经 Apple 公证，系统可能阻止打开。
+1. 如果正在升级，先等文件和视频任务结束，退出 Phinder，备份旧版应用。
+2. 双击 DMG，将 Phinder.app 拖到窗口中的 Applications（应用程序）快捷方式。使用 ZIP 时，解压后将应用拖到「应用程序」。升级时在原位置选择「替换」。
+3. 复制完成后推出镜像，从「应用程序」启动 Phinder。若需回退，退出后换回备份的旧版。
 
-先退出 Phinder。双击 DMG，把 `Phinder.app` 拖到镜像中的“应用程序”快捷方式，复制完成后推出镜像，从“应用程序”启动。使用 ZIP 时先解压，再拖入“应用程序”。升级时放回原目录并选择“替换”。不要选择“保留两者”或直接从下载目录运行。两种架构使用相同的应用名和标识。
+**切换到中文**　首次启动默认显示英文。打开 Phinder → Settings…（⌘,），在 Language 中选择「简体中文」，重启生效。
 
-## 构建与运行
+## 从一批照片和视频开始
 
-本地构建 Universal 2 应用，包含 arm64 和 x86_64，部署目标为 macOS 15。在匹配的 Mac 上默认原生运行，无需 Rosetta。Intel 实机兼容性待验收。本机验证环境为 Apple Silicon、macOS 26、Swift 6.2 和 Command Line Tools。无外部包依赖。构建脚本生成本地临时签名，不包含 Developer ID 或公证。
+### 并排整理文件
 
-```sh
-bash Scripts/build.sh
-open .build/Phinder.app
-bash Scripts/test.sh
-bash Scripts/package.sh
-bash Scripts/verify-app.sh .build/Phinder.app
-```
+按 ⌘2 打开两个面板。点左侧面板，按 ⌘O 打开素材目录，再到右侧打开归档目录。带有强调色底线的顶栏表示当前面板。每个窗口最多六个面板，可以分别搜索、排序和筛选照片或视频。
 
-测试默认只运行本机架构。在已安装 Rosetta 的 Apple Silicon 上，可以运行 `bash Scripts/test.sh arm64 x86_64` 测试两套二进制。Intel Mac 上直接运行 `bash Scripts/test.sh`。
+选中文件后，拖到另一个面板可移动文件。要保留源文件，请用 ⌘C 复制，再到目标面板按 ⌘V。遇到同名文件会跳过并提示。搜索仅匹配当前目录中的名称。
 
-测试只使用临时文件，需允许废纸篓与系统视频编码器访问。文件测试覆盖命名、冲突保护、撤销与路径检查。视频测试生成 640×360 的一秒无声 SDR 片，验证三档压缩与合并时长和分辨率。
+### 选照片、预览视频
 
-打包脚本在 `.build` 下为每种架构生成只读 DMG 和 ZIP，验证时会临时挂载并推出镜像。
+- 选中文件按空格快速查看，再按空格关闭。点击工具栏的「选片」，用左右方向键切换照片。
+- 双击照片或点「100%」检查原始像素，拖动画面查看局部。右键选择「显示简介」查看可用的 EXIF 信息。
+- 在图标视图中，将鼠标停在视频缩略图上，左右移动即可静音预览不同时间点。
 
-## 目录性能测试
+### 按拍摄时间给视频改名
 
-运行 `bash Scripts/benchmark.sh`，在临时目录生成一万个空文件，测量目录扫描与排序、搜索、连续选片及测试进程峰值内存。结束后自动清理。数据处理结果不代表真实图像的解码或界面帧率。
+选中视频，点击日历按钮会**直接改名**。例如，下午 3 点 45 分 32 秒拍摄的视频会命名为 `2026.12.12_154532.MOV`。时间使用本机时区，缺少拍摄时间时采用文件创建时间。重名时自动追加 `_01`、`_02` 等序号。
 
-## 运行时存储
+结果窗口会列出新旧文件名、无需改名、失败和未处理的项目。遇到第一个错误时停止。关闭结果窗口后，按 ⌘Z 可一次撤销本批已成功的改名。
 
-- 缩略图使用 NSCache，估算 32 MiB 与 256 项为回收参考。悬停帧、选片预览和 EXIF 在内存处理，应用不在素材目录写缩略图或索引。系统 Quick Look 的缓存由 macOS 管理。
-- 收藏和浏览窗口状态保存在本机用户偏好中，可能包含文件夹路径。撤销记录只存在于当前会话。
-- 视频压缩在原片目录写入 Phinder-UUID.phinder_pending.mov 或 .mp4。合并使用排序后第一段所在目录，无法写入时停止。正常结束时尝试移除或移动临时输出，异常退出或清理失败可能残留。另存、文件复制和废纸篓中的原件会额外占用空间。
-- .build 是开发目录，含编译缓存、可执行程序、测试、旧版备份和 Git 备份。运行已安装应用不依赖此目录。
+### 压缩或合并视频
 
-## 操作
+按 ⌥⌘V 打开视频工作台，拖入视频。第一次使用建议保留默认固定质量和原帧率，先处理一段短片，检查对比画面与声音后选择「另存」。
 
-- 多窗格下以淡色顶栏和底部强调线标识当前窗格，非活动窗格的选区呈灰色。面板顶栏保持单行。窄面板点击当前文件夹名称前往上级路径，点击当前筛选切换全部、照片、视频。更多操作在省略号菜单。
-- 点击窗口右上角放大镜或按 ⌘F 搜索当前面板。按回车或点选文件保留结果，Esc 清空搜索。每个面板独立保留搜索词。
-- 支持仅改文件名大小写及撤销。单选后按 Return 或右键重命名，自动聚焦并选中文件主名或完整文件夹名，Return 提交，Esc 取消。侧栏自动列出 OneDrive 等本地云盘目录，排除 iCloud。目录链接可以进入，删除链接本身不会删除目标文件夹。
-- 单选照片或视频时，底栏按可用宽度显示大小、修改时间、分辨率及视频标称 FPS。多选显示数量。
-- 文件区使用方向键选择项目，空格打开系统快速查看，再按空格关闭。搜索框中的空格用于输入。
+- **逐段压缩**可分别设置质量、帧率上限或平均码率。单段保留分辨率，输出 HEVC。MP4 源输出 MP4，其他源输出 MOV。实际体积随素材变化。
+- **合并**前先检查片段顺序。方向、帧率和动态范围需要相容，宽高比不同可能出现黑边。合并结果先另存。
+- **保护原件**　HDR 仅支持另存。工作台只处理第一条视频轨和第一条音轨，字幕、多音轨、动态元数据和原始时间码可能丢失。请保留原片。
 
-- 在图标视图的单个视频缩略图上停留后左右移动鼠标，可静音预览不同时间点。移开即恢复缩略图。
-- 选片时双击照片或点击「100%」切换至原始像素，拖动查看局部，再双击恢复。右键照片选择「显示简介」读取可用的 EXIF 字段。
+> 压缩替换不支持 ⌘Z。若要找回原件，请在清空废纸篓前检查其中的文件。确认输出完整、声音同步且已有备份后，再决定是否清理原片。
 
-- 从菜单栏选择「Phinder → 关于 Phinder」，查看版本、当前运行架构及安装包支持的架构。Rosetta 转译会单独标注。
+## 常用快捷键
 
-- ⌘N 新窗口，⌘O 打开目录，⌘1 至 ⌘6 切换分屏。单击面板激活，在应用内可拖动选中的多个文件到其他面板。重名时跳过并报告。
-- Shift 连选，⌘ 增减选择，也可从项目间空白处开始框选。⌘C、⌘X 和 ⌘V 复制、剪切和粘贴。同一进程的窗口之间支持剪切，剪贴板被重写后按复制处理。⌘R 刷新当前目录。搜索只匹配当前层级名称。
-- 点击面包屑返回上级。面板菜单支持交换或关闭面板。右键可复制路径、在访达中显示、选择打开方式或查看简介。
-- 空格调用快速查看。选片时用左右键切换，展开归档面板后点击目标文件夹。⌘Delete 移入废纸篓，⌘Z 撤销本窗口上一次受支持的文件操作。非空目录复制后的撤销会被阻止。
-- 选中视频后点击日历按钮直接按拍摄时间批量命名，缺失时使用创建时间。按本机时区生成名称，重名自动加序号。
-- 胶片按钮或 ⌥⌘V 打开独立视频工作台，可直接拖入视频、点击列表添加或从队列移除。另存默认使用首段视频主名加 -HEVC 和实际输出扩展名。关闭预览后可在工作台重新打开。逐段处理依次确认，合并要求方向、帧率、动态范围相容。原件仍在废纸篓期间不会释放全部空间。压缩替换不进入应用撤销栈，可在废纸篓找回原件。
-- 逐段压缩可逐个选择帧率上限、档位、CQ 值或目标码率，合并共用一组参数。默认固定质量。HEVC 视频按首段封装，MP4 源输出 MP4，其余输出 MOV。平均码率模式可逐项输入 Mbps，目标须低于源视频码率，估算体积不含封装开销。两种模式均为单遍，帧率上限只降不升。硬件不可用时可勾选允许软件编码后重试。
-- 视频工作台仅使用首条视频轨和首条音轨，兼容的低码率 AAC 直通，高于 256 kbps 转 AAC 256 kbps，未知码率或多声道暂不支持。字幕、多音轨、动态元数据、原始时间码与可变帧率未保证保留。仅建议用副本测试。HDR 仅另存，禁止直接替换或批量清理原件。混合宽高比使用最大宽和高的画布，可能出现黑边。
+| 操作 | 快捷键 |
+| --- | --- |
+| 新建窗口 / 打开文件夹 | ⌘N / ⌘O |
+| 切换面板数量 | ⌘1 至 ⌘6 |
+| 搜索 / 清空搜索 | ⌘F / Esc |
+| 刷新当前目录 | ⌘R |
+| 重命名单个文件或文件夹 | Return，再按 Return 确认，Esc 取消 |
+| 复制 / 剪切 / 粘贴 | ⌘C / ⌘X / ⌘V |
+| 移入废纸篓 | ⌘Delete |
+| 撤销当前窗口上一次支持的文件操作 | ⌘Z |
+| 打开视频工作台 | ⌥⌘V |
 
-## 后续验收
+## 常见问题
 
-- 在 Intel Mac 上验收 Intel 安装包、媒体预览、HEVC 编码和文件操作。
+**为什么不能撤销？**
+撤销记录仅保留在当前窗口的会话中。目标位置被占用、文件发生变化或无法核实身份时，Phinder 会停止撤销。新建或复制的目录非空时也会保留。
 
-- 实机检查六面板状态恢复、键盘焦点、跨窗口刷新与大目录性能。浏览会话保存窗口位置、尺寸、可见面板布局和分隔比例。分隔比例受可用空间与系统布局限制。
-- 验证真实 4K、带音轨、竖屏与 HDR 素材，校准质量档位。当前编码器请求启用硬件加速，实际使用取决于系统。三档不保证固定压缩比。
-- 补充失败重试、原件身份复核和转码替换中断恢复，验收后再用于唯一原件。部分 AVFoundation 接口在 macOS 26 标记为弃用，仍可构建。
+**如何关闭上次窗口恢复？**
+在「设置 → 浏览」关闭「启动时恢复上次窗口」。这会清除本机保存的窗口和目录记录，保留收藏。搜索、选区、撤销历史和转码任务不会在重启后恢复。
 
-## 参与开发
+**压缩时为什么需要额外空间？**
+临时视频写入原片所在目录，合并时使用排序后第一段所在目录。活动临时文件在 Phinder 中隐藏。异常退出后可能留下 `Phinder-UUID.phinder_pending.mov` 或 `.mp4`。请先确认任务已结束并核对原件和输出，避免按文件名批量删除。废纸篓中的原片仍占用磁盘空间。
 
-请在 Issue 中提供 macOS 版本、芯片架构、复现步骤和预期结果。提交前请移除日志中的个人路径和素材信息。提交 PR 时请说明测试结果和未验证项。
+## English quick start
 
-## 许可
+Phinder is a native macOS file manager for organizing photos and videos across up to six panes. It requires macOS 15 or later. [Download the latest release](https://github.com/DominicDai/Phinder/releases/latest). Choose AppleSilicon-arm64 for M-series Macs or Intel-x86_64 for Intel Macs. Open the DMG, drag Phinder to Applications, then eject the disk image.
 
-代码和文档采用 [MIT 许可](LICENSE)。[应用图标及历史版本](Assets/README.md) 保留版权。再分发含图标的版本前，请先取得许可，或替换为自己的正方形 PNG（至少 1024 × 1024）。
+The app is ad hoc signed and has not been notarized by Apple. macOS may block it. The Intel build has been tested under Rosetta only. Work on copies and keep backups. Press ⌘2 for two panes, ⌘O to open a folder, Space for Quick Look, and ⌥⌘V for the video workshop. Replacing a video cannot be undone with ⌘Z.
+
+## 反馈与项目资料
+
+[提交问题](https://github.com/DominicDai/Phinder/issues/new)时，请附上「关于 Phinder」中的版本、Mac 芯片、macOS 版本和复现步骤。请先遮挡截图中的私人路径和素材。
+
+[产品手册与开发计划](docs/PRODUCT.md) · [构建与测试](docs/PRODUCT.md#本地构建与测试) · [MIT 许可](LICENSE) · [应用图标授权说明](Assets/README.md)
