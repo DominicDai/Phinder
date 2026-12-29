@@ -21,17 +21,6 @@ tabs.forEach((button, index) => {
     })
   }
 })
-const rate = document.querySelector('#rate')
-const mins = document.querySelector('#mins')
-function estimate() {
-  document.querySelector('#mbps').textContent = rate.value + ' Mbps'
-  document.querySelector('#time').textContent = mins.value + ' min'
-  const mb = rate.value * mins.value * 60 / 8
-  document.querySelector('output').textContent = mb >= 1000 ? (mb/1000).toFixed(2) + ' GB' : mb + ' MB'
-}
-rate.oninput = mins.oninput = estimate
-estimate()
-
 // Keep the pinned download links if GitHub is unavailable or a release is incomplete.
 fetch('https://api.github.com/repos/DominicDai/Phinder/releases/latest')
   .then(response => response.json())

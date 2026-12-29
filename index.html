@@ -6,8 +6,8 @@
 <title>Phinder — Mac 上的照片整理与 HEVC 视频压缩</title>
 <meta name="description" content="Phinder 是免费的原生 Mac 文件管理器，支持多面板浏览、照片选片、按拍摄时间改名和 HEVC 视频压缩。">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css">
-<script defer src="site.js"></script>
+<link rel="stylesheet" href="style.css?v=49b">
+<script defer src="site.js?v=49b"></script>
 </head>
 <body>
 <header><nav>
@@ -21,7 +21,7 @@
 <main id="top">
 <section class="hero">
 <img class="icon" width="88" height="88" src="icon.png" alt="Phinder">
-<h1><span data-en="Pick photos. Compress video.">选好照片、压好视频，</span><span data-en="A better way to manage media than Finder.">比Finder更好的媒体文件管理器</span></h1>
+<h1><span data-en="Pick photos. Compress video.">选好照片、压好视频</span><span data-en="A better way to manage media than Finder.">比Finder更好的媒体文件管理器</span></h1>
 <p data-en="Browse folders side by side, inspect every detail and encode HEVC video, right on your Mac. No library import.">在 Mac 上并排整理文件夹，放大检查照片，将视频压缩为 HEVC。<br>直接打开素材目录，无需导入图库。</p>
 <a href="#get" class="pill big"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span data-en="Download for Mac">免费下载 Mac 版</span></a>
 <small data-en="macOS 15+  ·  Apple Silicon & Intel  ·  English & 简体中文">macOS 15+　·　Apple Silicon 与 Intel　·　中英文</small>
@@ -33,7 +33,7 @@
 </div>
 <figure>
 <div class="screen">
-<img src="review.jpg" alt="Phinder · 选片 / Photo review" width="900" height="620" fetchpriority="high">
+<img src="review.jpg?v=49b" alt="Phinder · 选片 / Photo review" width="960" height="720" fetchpriority="high">
 <img hidden src="folders.jpg" alt="Phinder · 分屏 / File panes" width="981" height="558">
 <img hidden src="video.jpg" alt="Phinder · 视频工作台 / Video workshop" width="880" height="600">
 </div>
@@ -46,32 +46,37 @@
 </div>
 </section>
 <section class="wrap workflow">
-<div><b>01</b><h3 data-en="Find your shot">快速找片</h3><p data-en="Scrub a video thumbnail silently. Press Space to preview a file without leaving the folder.">鼠标在视频缩略图上左右移动即可静音预览。按空格快速查看文件。</p></div>
-<div><b>02</b><h3 data-en="Organize by time">按拍摄时间归档</h3><p data-en="Rename videos by capture time. Phinder falls back to creation time and numbers duplicates.">视频批量改名优先用拍摄时间，缺失时用创建时间。遇到重名自动加序号。</p></div>
-<div><b>03</b><h3 data-en="Lightweight and native">原生轻量</h3><p data-en="Both Mac installers are under 4 MB. Open a folder and start reviewing photos and compressing video without importing a library.">Apple 芯片和 Intel 版的 DMG 安装包都不到 4 MB。直接打开文件夹就能选片、压缩视频，无需导入图库。</p></div>
+<div><b>01</b><h3 data-en="Organize faster">高效整理</h3><p data-en="Open up to six folders side by side. Preview clips, move picks to another folder and rename videos by capture time.">最多六个面板并排浏览。悬停预览视频，拖动归档，还能按拍摄时间批量改名。</p></div>
+<div><b>02</b><h3 data-en="Native HEVC encoding">专业压缩</h3><p data-en="Use Apple’s native HEVC encoder. Choose quality and frame rate per clip, then compare the result with the original.">使用 Apple 原生 HEVC 编码。逐段设置画质和帧率，压缩后同步对比原片与成片。</p></div>
+<div><b>03</b><h3 data-en="Lightweight and native">原生轻量</h3><p data-en="The Apple silicon and Intel DMG installers are each under 4 MB. Lean code, built for efficiency.">Apple 芯片和 Intel 版的 DMG 安装包都不到 4 MB。代码简洁、效率优先。</p></div>
+<div><b>04</b><h3 data-en="Keep originals safe">安心处理</h3><p data-en="Encoding runs on your Mac. Phinder samples the output at the start, middle and end. You decide whether to replace the original.">视频在本机压缩，完成后自动抽查开头、中间和结尾的画面。是否替换原片，由你确认。</p></div>
 </section>
 <section id="hevc">
 <div class="wrap">
 <b>HEVC / H.265　·　AVFoundation + VideoToolbox</b>
 <h2 data-en="Control quality or file size.">画质优先，还是控制体积？</h2>
-<p data-en="Choose from three presets: Smallest Size, Balanced or High Quality. Phinder uses Apple’s native media frameworks for single-pass HEVC encoding and preserves each clip’s resolution when compressed individually.">提供「大幅压缩」「平衡」「高质量」三档压缩选项。Phinder 使用 Apple 原生媒体框架进行 HEVC 单遍编码，逐段压缩时保留原始分辨率。</p>
+<p data-en="Start with Smallest Size, Balanced or High Quality. For finer control, choose what matters more for each clip. Both modes use single-pass HEVC encoding and retain the resolution of individual clips.">从「大幅压缩」「平衡」「高质量」三档压缩选项开始，也可以逐段微调。两种模式都采用 HEVC 单遍编码，逐段压缩时保留原始分辨率。</p>
 <div class="codec">
-<div>
-<h3 data-en="CQ · Fixed quality">CQ · 固定质量</h3>
-<p data-en="Start here for everyday clips. Choose a preset or adjust quality. Complex scenes may require more space.">日常压缩默认使用此模式。选择画质档位或微调质量值，让编码器按画面复杂度分配码率。实际体积随内容而变。</p>
+<article>
+<b data-en="Prioritize detail">优先保留细节</b>
+<h3 data-en="CQ · Constant quality">CQ · 固定质量</h3>
+<p data-en="Set a quality target. The encoder can spend more bits on detailed scenes and fewer on simple ones.">设定目标画质，编码器按画面复杂程度分配码率。树叶、浪花等细节丰富的画面可以分到更多码率。</p>
+<dl>
+<dt data-en="Advantage">优势</dt><dd data-en="No need to choose a bitrate for each clip.">不用逐段估算码率，方便批量处理不同场景。</dd>
+<dt data-en="Trade-off">取舍</dt><dd data-en="Clips of equal length can vary widely in size.">成片大小难以预估，时长相同的两段视频也可能相差很大。</dd>
+<dt data-en="Best for">适合</dt><dd data-en="Travel footage and family videos when detail matters more than file size.">旅行记录、家庭影像等更在意画面细节的素材。</dd>
+</dl>
+</article>
+<article>
+<b data-en="Prioritize file size">优先控制体积</b>
 <h3 data-en="ABR · Average bitrate">ABR · 平均码率</h3>
-<p data-en="For a storage budget, set a target below the source bitrate. Recommendations account for resolution, frame rate and HDR.">有存储预算时，可指定低于源视频的目标码率。工作台根据分辨率、帧率与 HDR 状态提供建议值。</p>
-</div>
-<div class="estimate">
-<label for="rate"><span data-en="Target video bitrate">目标视频码率</span><strong id="mbps">10 Mbps</strong></label>
-<input id="rate" type="range" min="1" max="80" value="10">
-<label for="mins"><span data-en="Duration">视频时长</span><strong id="time">5 min</strong></label>
-<input id="mins" type="range" min="1" max="60" value="5">
-<hr>
-<span data-en="Estimated video track">预计视频轨体积</span>
-<output for="rate mins">375 MB</output>
-<small data-en="Bitrate × duration ÷ 8. Excludes audio and container overhead. Actual size varies.">码率 × 时长 ÷ 8。仅作估算，不含音频与封装开销，实际体积会有偏差。</small>
-</div>
+<p data-en="Set a target average bitrate. Phinder suggests a starting point based on resolution, frame rate and HDR, and estimates output size.">设定整段视频的目标平均码率。Phinder 根据分辨率、帧率和 HDR 状态提供建议值，并估算成片大小。</p>
+<dl>
+<dt data-en="Advantage">优势</dt><dd data-en="Easier to plan storage or fit an upload budget.">压缩前就能估算体积，方便安排存储空间。</dd>
+<dt data-en="Trade-off">取舍</dt><dd data-en="A low target can blur motion or fine textures. Actual size may differ from the estimate.">码率过低时，快速运动或密集纹理容易丢失细节。实际大小也可能偏离估算。</dd>
+<dt data-en="Best for">适合</dt><dd data-en="Sharing clips with an upload limit or fitting an archive on a drive.">有上传大小限制的视频分享，或空间有限的批量归档。</dd>
+</dl>
+</article>
 </div>
 <h3 data-en="What happens during encoding">编码时，Phinder 做了哪些检查？</h3>
 <details open><summary data-en="01　Hardware encoding and color">01　硬件编码与色彩</summary><p data-en="Hardware encoding is required by default. Software fallback needs your approval. SDR requests Main. For recognized HDR, Phinder requests Main 10 and BT.2020 with the source transfer function. HDR is Save As only.">默认要求硬件编码，只有你勾选允许后才可尝试软件编码。SDR 请求 Main；对识别出的 HDR 请求 Main 10，设置 BT.2020 色彩原色与矩阵，并沿用源传递函数。HDR 仅支持另存。</p></details>
