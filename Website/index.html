@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phinder — Mac 上的照片整理与 HEVC 视频压缩</title>
+<meta name="description" content="Phinder 是免费的原生 Mac 文件管理器，支持多面板浏览、照片选片、按拍摄时间改名和 HEVC 视频压缩。">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<script defer src="site.js"></script>
+</head>
+<body>
+<header><nav>
+<a class="brand" href="#top"><img src="icon.png" width="36" height="36" alt="">Phinder</a>
+<a class="wide" href="#tour" data-en="Tour">界面预览</a>
+<a class="wide" href="#hevc" data-en="Video">视频压缩</a>
+<a class="wide" href="https://github.com/DominicDai/Phinder">GitHub ↗</a>
+<button id="language" lang="en">EN</button>
+<a href="#get" class="pill" data-en="Download">下载</a>
+</nav></header>
+<main id="top">
+<section class="hero">
+<img class="icon" width="88" height="88" src="icon.png" alt="Phinder">
+<h1 data-en="Pick photos. Compress video.">选好照片，压好视频。</h1>
+<p data-en="Browse folders side by side, inspect every detail and encode HEVC video, right on your Mac. No library import.">在 Mac 上并排整理文件夹，放大检查照片，将视频压缩为 HEVC。<br>直接打开素材目录，无需导入图库。</p>
+<a href="#get" class="pill big"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span data-en="Download for Mac">免费下载 Mac 版</span></a>
+<small data-en="macOS 15+  ·  Apple Silicon & Intel  ·  English & 简体中文">macOS 15+　·　Apple Silicon 与 Intel　·　中英文</small>
+<div id="tour">
+<div class="switch">
+<button aria-pressed="true" data-en="Photo review">沉浸选片</button>
+<button aria-pressed="false" data-en="File panes">多面板浏览</button>
+<button aria-pressed="false" data-en="Video workshop">视频工作台</button>
+</div>
+<figure>
+<div class="screen">
+<img src="review.jpg" alt="Phinder · 选片 / Photo review" width="900" height="620" fetchpriority="high">
+<img hidden src="folders.jpg" alt="Phinder · 分屏 / File panes" width="981" height="558">
+<img hidden src="video.jpg" alt="Phinder · 视频工作台 / Video workshop" width="880" height="600">
+</div>
+<figcaption aria-live="polite">
+<span data-en="Step through shots with the arrow keys. Double-click for a 100% view, then drag to check focus.">左右方向键切换照片，双击放大到 100%，拖动画面检查焦点。</span>
+<span hidden data-en="Press ⌘2 for two folders or open up to six. Search, sort and filter each independently.">按 ⌘2 并排打开两个目录，最多六个面板。各面板独立搜索、排序和筛选。</span>
+<span hidden data-en="Choose settings per clip or merge compatible clips. Compare the result before replacing a source.">逐段设定压缩参数，或合并兼容片段。替换原片前先对比画面。</span>
+</figcaption>
+</figure>
+</div>
+</section>
+<section class="wrap workflow">
+<div><b>01</b><h3 data-en="Find your shot">快速找片</h3><p data-en="Scrub a video thumbnail silently. Press Space to preview a file without leaving the folder.">鼠标在视频缩略图上左右移动即可静音预览。按空格快速查看文件。</p></div>
+<div><b>02</b><h3 data-en="Organize by time">按拍摄时间归档</h3><p data-en="Rename videos by capture time. Phinder falls back to creation time and numbers duplicates.">视频批量改名优先用拍摄时间，缺失时用创建时间。遇到重名自动加序号。</p></div>
+<div><b>03</b><h3 data-en="Undo with checks">撤销前核对文件</h3><p data-en="Before undoing a file operation, Phinder checks identity and modification details. Changes stop the undo.">撤销文件操作前核对文件身份、大小和修改时间。检测到变化会停止并提示。</p></div>
+</section>
+<section id="hevc">
+<div class="wrap">
+<b>HEVC / H.265　·　AVFoundation + VideoToolbox</b>
+<h2 data-en="Control quality or file size.">画质优先，还是控制体积？</h2>
+<p data-en="Phinder uses Apple's native media frameworks for single-pass HEVC encoding. Individual clips retain their resolution. The frame-rate cap only lowers frame rates.">Phinder 通过 Apple 原生媒体框架进行 HEVC 单遍编码。逐段压缩保留原始分辨率，帧率上限只降不升。</p>
+<div class="codec">
+<div>
+<h3 data-en="CQ · Fixed quality">CQ · 固定质量</h3>
+<p data-en="Start here for everyday clips. Choose a preset or adjust quality. Complex scenes may require more space.">日常压缩默认使用此模式。选择画质档位或微调质量值，让编码器按画面复杂度分配码率。实际体积随内容而变。</p>
+<h3 data-en="ABR · Average bitrate">ABR · 平均码率</h3>
+<p data-en="For a storage budget, set a target below the source bitrate. Recommendations account for resolution, frame rate and HDR.">有存储预算时，可指定低于源视频的目标码率。工作台根据分辨率、帧率与 HDR 状态提供建议值。</p>
+</div>
+<div class="estimate">
+<label for="rate"><span data-en="Target video bitrate">目标视频码率</span><strong id="mbps">10 Mbps</strong></label>
+<input id="rate" type="range" min="1" max="80" value="10">
+<label for="mins"><span data-en="Duration">视频时长</span><strong id="time">5 min</strong></label>
+<input id="mins" type="range" min="1" max="60" value="5">
+<hr>
+<span data-en="Estimated video track">预计视频轨体积</span>
+<output for="rate mins">375 MB</output>
+<small data-en="Bitrate × duration ÷ 8. Excludes audio and container overhead. Actual size varies.">码率 × 时长 ÷ 8。仅作估算，不含音频与封装开销，实际体积会有偏差。</small>
+</div>
+</div>
+<h3 data-en="What happens during encoding">编码时，Phinder 做了哪些检查？</h3>
+<details open><summary data-en="01　Hardware encoding and color">01　硬件编码与色彩</summary><p data-en="Hardware encoding is required by default. Software fallback needs your approval. SDR requests Main. For recognized HDR, Phinder requests Main 10 and BT.2020 with the source transfer function. HDR is Save As only.">默认要求硬件编码，只有你勾选允许后才可尝试软件编码。SDR 请求 Main；对识别出的 HDR 请求 Main 10，设置 BT.2020 色彩原色与矩阵，并沿用源传递函数。HDR 仅支持另存。</p></details>
+<details><summary data-en="02　Audio and merge compatibility">02　音频处理与合并条件</summary><p data-en="Compatible AAC up to 256 kbps passes through. Supported higher-rate tracks are encoded as 256 kbps AAC. Merges require compatible orientation, frame rate, dynamic range and audio. Mixed aspect ratios may produce black bars.">兼容的 AAC 音轨在 256 kbps 以内直接保留，支持的高码率音轨转为 AAC 256 kbps。合并前检查方向、帧率、动态范围和音轨兼容性。宽高比不同可能出现黑边。</p></details>
+<details><summary data-en="03　Output checks and source protection">03　输出校验与原片保护</summary><p data-en="Phinder checks dimensions, HDR status, expected audio presence and a duration difference under 0.2 seconds. This is not a frame-by-frame inspection. Only the first video and audio tracks are used. Subtitles and dynamic metadata may be lost. Keep backups. Video replacement cannot be undone with ⌘Z.">输出后核对尺寸、HDR 状态、应有的音轨以及时长差是否小于 0.2 秒。这些检查不包含逐帧解码。仅处理首条视频轨和首条音轨，字幕与动态元数据可能丢失。请备份原片，视频替换无法用 ⌘Z 撤销。</p></details>
+<a class="source" href="https://github.com/DominicDai/Phinder/blob/v0.4.8/Sources/Encoder.swift" data-en="Inspect the encoder source ↗">查看编码器源码 ↗</a>
+</div>
+</section>
+<section class="wrap" id="get">
+<img src="icon.png" width="68" height="68" alt="">
+<h2 data-en="Get Phinder for Mac">下载 Phinder</h2>
+<a class="release" href="https://github.com/DominicDai/Phinder/releases/latest">v0.4.8 ↗</a>
+<div class="downloads">
+<a class="pill big" href="https://github.com/DominicDai/Phinder/releases/download/v0.4.8/Phinder-0.4.8-AppleSilicon-arm64.dmg">Apple Silicon · DMG ↓</a>
+<a class="pill big second" href="https://github.com/DominicDai/Phinder/releases/download/v0.4.8/Phinder-0.4.8-Intel-x86_64.dmg">Intel · DMG ↓</a>
+</div>
+<p data-en="Check About This Mac for your chip. Open the DMG, drag Phinder into Applications and eject the disk image.">在「关于本机」确认芯片。M 系列选 Apple Silicon。打开 DMG，把 Phinder 拖入「应用程序」，再推出镜像。</p>
+<small data-en="Ad hoc signed, not notarized by Apple. macOS may block launch. Intel tested under Rosetta only. Try copies first.">仅临时签名，未经 Apple 公证，macOS 可能阻止打开。Intel 版仅经 Rosetta 测试。请先用素材副本试用。</small>
+<a class="source" href="https://github.com/DominicDai/Phinder/releases/latest" data-en="ZIP downloads, checksums and release notes ↗">ZIP 下载、校验值与版本说明 ↗</a>
+</section>
+</main>
+<footer class="wrap"><strong>Phinder</strong><a href="https://github.com/DominicDai/Phinder#readme" data-en="Guide">使用指南</a><a href="https://github.com/DominicDai/Phinder/issues" data-en="Feedback">反馈问题</a><a href="https://github.com/DominicDai/Phinder">GitHub ↗</a><small data-en="App views rendered with AI-generated demo photos.">界面使用 AI 生成的演示素材。</small></footer>
+</body>
+</html>

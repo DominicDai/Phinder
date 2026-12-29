@@ -4,7 +4,7 @@ Phinder 是一款 macOS 文件管理器，适合在多个文件夹之间整理�
 
 当前版本 0.4.8 · 构建 30 · 需要 macOS 15 或更高版本 · 支持简体中文和英文
 
-[版本说明与校验值](https://github.com/DominicDai/Phinder/releases/tag/v0.4.8) · [反馈问题](https://github.com/DominicDai/Phinder/issues) · [English quick start](#english-quick-start)
+[产品官网与界面预览](https://dominicdai.github.io/Phinder/) · [版本说明与校验值](https://github.com/DominicDai/Phinder/releases/tag/v0.4.8) · [反馈问题](https://github.com/DominicDai/Phinder/issues) · [English quick start](#english-quick-start)
 
 ## 下载安装
 

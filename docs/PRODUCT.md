@@ -16,6 +16,11 @@ Phinder 是面向日常文件管理和摄影整理的原生 macOS 应用。用�
 
 ## 待发布
 
+### 产品官网（独立于应用版本）
+
+- [GitHub Pages](https://dominicdai.github.io/Phinder/) 使用 Website 静态页面，更新时运行 `git subtree push --prefix Website origin gh-pages`。仅发布网站目录。下载区读取 GitHub 最新正式版，两种 DMG 不齐或 API 不可用时回退到 v0.4.8。
+- 中英文界面、系统深浅色、浏览与选片和工作台截图、HEVC 编码说明及 ABR 视频轨估算。使用应用组件和 AI 生成的风景素材渲染，没有用户文件。浏览器桌面与 390 px 预览、双语切换、截图切换及 20 Mbps × 5 分钟 = 750 MB 检查通过。尚未实测移动设备和深色全页面。下一步随版本复核下载链接与编码说明。
+
 ## 版本记录
 
 ### 0.4.8 · 2026-12-29 · 构建 30 · GitHub 正式版 v0.4.8

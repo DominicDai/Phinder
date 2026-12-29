@@ -1,0 +1,72 @@
+:root{color-scheme:light dark;--paper:#fff;--ink:#111c30;--sub:#4b6077;--blue:#075dd8;--line:#dbe3ed;--tint:#e2f1ff;--sun:#ffede1}
+@media(prefers-color-scheme:dark){:root{--paper:#0f141f;--ink:#f3f7ff;--sub:#aec1db;--blue:#8cc5ff;--line:#344154;--tint:#112c50;--sun:#342533}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:var(--ink);background:var(--paper)}
+a,button{color:inherit;text-decoration:none;cursor:pointer}
+button{border:0;background:none;font:inherit;padding:0}
+a:hover,button:hover{opacity:.8}
+header{position:sticky;top:0;background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(20px);border-bottom:1px solid var(--line);z-index:5}
+nav,.wrap{width:min(1080px,90%);margin:auto}
+nav,footer,.brand,.switch,.downloads,.pill,label{display:flex;align-items:center}
+nav,footer{gap:30px;font-size:14px}
+nav{height:66px}
+.brand{font-size:22px;letter-spacing:-.7px;font-weight:700;gap:8px;margin-right:auto}
+.pill{border-radius:40px;background:#0965e4;color:white;justify-content:center;padding:6px 18px;font-weight:550;gap:8px}
+.big{padding:12px 26px;display:inline-flex}
+.hero,#get{text-align:center}
+.hero{background:radial-gradient(ellipse at 16% 52%,var(--sun),transparent 48%),radial-gradient(ellipse at 90% 45%,var(--tint),transparent 60%);padding:52px 0 34px}
+h1,h2,h3,p,figure{margin:0}
+h1,h2{letter-spacing:-.05em;line-height:1.17;text-wrap:balance}
+h1{font-size:clamp(36px,5.6vw,78px);margin:12px auto 18px}
+h2{font-size:clamp(34px,4.4vw,58px);margin:18px 0}
+h3{font-size:23px;letter-spacing:-.025em;margin:12px 0}
+p,small,figcaption{color:var(--sub);text-wrap:pretty}
+.hero p,#get p{max-width:620px;width:90%;margin:0 auto 24px;font-size:18px}
+small{display:block;font-size:13px;margin-top:12px}
+#tour,#get,#hevc,#top{scroll-margin-top:72px}
+.switch{width:fit-content;margin:36px auto 20px;padding:4px;gap:2px;border-radius:40px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.switch button{border-radius:40px;padding:7px 18px;font-size:14px}
+[aria-pressed=true]{background:var(--paper);box-shadow:0 2px 8px #001f4920}
+.screen{width:min(960px,92%);margin:auto;display:grid;grid-template-columns:minmax(0,1fr)}
+.screen img{width:100%;height:auto;border-radius:16px;box-shadow:0 24px 54px -16px #0c234755,0 0 0 1px #68759740}
+figcaption{margin:32px auto 0;width:90%}
+.workflow,.codec{display:grid;gap:48px}
+.workflow{grid-template-columns:repeat(3,1fr);padding:66px 0 96px}
+b,.source,.release{color:var(--blue);font-size:14px;letter-spacing:.04em}
+#hevc{--blue:#84caff;--sub:#b3c5de;background:radial-gradient(ellipse at 90% 20%,#143763,transparent 55%),#091423;color:white;padding:92px 0}
+#hevc p{max-width:760px}
+.codec{grid-template-columns:1fr 1fr;margin:48px 0 70px;align-items:center;gap:9%}
+.codec h3:not(:first-child){margin-top:30px}
+.estimate{border:1px solid #ffffff30;background:#ffffff09;padding:32px;border-radius:22px}
+label{justify-content:space-between}
+input{width:100%;margin:14px 0 24px;accent-color:#72c0ff;cursor:pointer}
+hr{border:0;border-bottom:1px solid #ffffff35;margin:0 0 20px}
+output{display:block;font-size:42px;line-height:1.3;color:#83ccff;letter-spacing:-.04em;font-weight:650}
+details{border-bottom:1px solid #ffffff30}
+summary{padding:18px 0;cursor:pointer;font-weight:600}
+details p{padding-bottom:22px}
+.source{display:inline-block;margin-top:28px}
+#get{padding:90px 0}
+.downloads{gap:12px;justify-content:center;margin:30px 0;flex-wrap:wrap}
+.second{background:var(--ink);color:var(--paper)}
+#get small{max-width:600px;margin:auto}
+footer{padding:28px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+footer small{margin:0 0 0 auto}
+@media(max-width:740px){
+.wide{display:none}
+nav,footer{gap:16px}
+.hero{padding:32px 0 10px}
+.icon{width:66px;height:66px}
+.hero p,#get p{font-size:16px}
+.switch button{font-size:12px;padding:7px 9px}
+.screen img{border-radius:8px}
+.workflow,.codec{grid-template-columns:1fr;gap:28px}
+.workflow,#hevc,#get{padding:50px 0}
+.estimate{padding:20px}
+footer small{margin:0}
+}
+@media(prefers-reduced-motion:no-preference){
+html{scroll-behavior:smooth}
+.screen img{animation:appear .32s ease-out}
+@keyframes appear{from{opacity:.5;transform:translateY(6px)}}
+}
