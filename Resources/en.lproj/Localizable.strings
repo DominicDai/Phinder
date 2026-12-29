@@ -97,7 +97,7 @@
 "No available filename." = "No available filename.";
 "Cannot move a folder into itself." = "Cannot move a folder into itself.";
 "Trash did not provide a recovery path." = "Trash did not provide a recovery path.";
-"File identity changed. Cannot undo." = "File identity changed. Cannot undo.";
+"Cannot undo. “%@” changed or could not be verified." = "Cannot undo. “%@” changed or could not be verified.";
 "Folder is not empty and was preserved." = "Folder is not empty and was preserved.";
 "Go to " = "Go to ";
 "Copy the full path of this folder" = "Copy the full path of this folder";

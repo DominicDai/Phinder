@@ -97,7 +97,7 @@
 "No available filename." = "没有可用的文件名";
 "Cannot move a folder into itself." = "无法移入自身";
 "Trash did not provide a recovery path." = "废纸篓无法提供恢复路径";
-"File identity changed. Cannot undo." = "文件身份已变化，无法撤销";
+"Cannot undo. “%@” changed or could not be verified." = "“%@”已变化或无法核实，无法撤销。";
 "Folder is not empty and was preserved." = "文件夹非空，已保留";
 "Go to " = "前往 ";
 "Copy the full path of this folder" = "复制当前文件夹的完整路径";

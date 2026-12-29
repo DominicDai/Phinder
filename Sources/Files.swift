@@ -2,6 +2,7 @@ import Foundation
 import UniformTypeIdentifiers
 
 struct FileStamp: Equatable {
+    let kind:mode_t
     let volume:dev_t
     let inode:ino_t
     let size:Int
@@ -13,11 +14,26 @@ struct FileStamp: Equatable {
         guard lstat(url.path,&info) == 0, info.st_mode & S_IFMT == S_IFREG else {
             throw Problem(L("Cannot verify file identity."))
         }
+        self.init(info)
+    }
+
+    // Undo operates on directory entries, including the link itself, never its target.
+    fileprivate static func undoStamp(_ url:URL) -> Self? {
+        var info = stat()
+        guard lstat(url.path,&info) == 0 else { return nil }
+        let kind = info.st_mode & S_IFMT
+        guard kind == S_IFREG || kind == S_IFDIR || kind == S_IFLNK else { return nil }
+        return Self(info)
+    }
+
+    private init(_ info:stat) {
+        kind = info.st_mode & S_IFMT
         volume = info.st_dev
         inode = info.st_ino
-        size = Int(info.st_size)
-        seconds = info.st_mtimespec.tv_sec
-        nanos = info.st_mtimespec.tv_nsec
+        // Child operations change directory metadata even after they are undone.
+        size = kind == S_IFDIR ? 0 : Int(info.st_size)
+        seconds = kind == S_IFDIR ? 0 : info.st_mtimespec.tv_sec
+        nanos = kind == S_IFDIR ? 0 : info.st_mtimespec.tv_nsec
     }
     func sameFile(_ url:URL) -> Bool {
         guard let current = try? Self(url) else { return false }
@@ -155,18 +171,19 @@ enum Files {
 struct Change {
     let current:URL
     let original:URL?
-    private let inode: NSNumber?
+    private let stamp: FileStamp?
     init(_ url:URL,_ old:URL?) {
         current = url
         original = old
-        inode = (try? Files.fm.attributesOfItem(atPath:url.path)[.systemFileNumber]) as? NSNumber
+        stamp = FileStamp.undoStamp(url)
     }
     func undo() throws {
-        let info = try Files.fm.attributesOfItem(atPath:current.path)
-        guard let inode, info[.systemFileNumber] as? NSNumber == inode else { throw Problem(L("File identity changed. Cannot undo.")) }
+        guard let stamp, FileStamp.undoStamp(current) == stamp else {
+            throw Problem(LF("Cannot undo. “%@” changed or could not be verified.",current.lastPathComponent))
+        }
         if let original { try Files.move(current,to:original) }
         else {
-            if info[.type] as? FileAttributeType == .typeDirectory, !(try Files.fm.contentsOfDirectory(atPath:current.path)).isEmpty { throw Problem(L("Folder is not empty and was preserved.")) }
+            if stamp.kind == S_IFDIR, !(try Files.fm.contentsOfDirectory(atPath:current.path)).isEmpty { throw Problem(L("Folder is not empty and was preserved.")) }
             _ = try Files.trash(current)
         }
     }

@@ -90,6 +90,18 @@ import AppKit
         workspace.stampReport = nil
         workspace.undo()
         precondition(fm.fileExists(atPath:ordered[0].path) && workspace.changes.isEmpty)
+        let partial = Workspace()
+        let changed = root.appendingPathComponent("changed.txt")
+        let untouched = root.appendingPathComponent("untouched.txt")
+        let restored = root.appendingPathComponent("restored.txt")
+        try Data([1]).write(to:changed)
+        try Data([2]).write(to:untouched)
+        partial.changes = [[Change(changed,nil), Change(untouched,restored)]]
+        try Data([3,4]).write(to:changed)
+        partial.undo()
+        precondition(partial.message.contains("changed.txt") && partial.changes.last?.count == 1)
+        precondition(fm.fileExists(atPath:restored.path) && fm.fileExists(atPath:changed.path))
+        print("PASS partial undo retains blocked item and restores unchanged item")
         print("PASS capture time rename, partial failure, unprocessed, unchanged and undo")
         print("PASS link trash and restore, rename conflict, undo selection, cross-window cut and stale clipboard")
     }

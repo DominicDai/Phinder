@@ -44,7 +44,43 @@ import Foundation
         precondition(items.count == 2 && items.allSatisfy(\.video))
         precondition((try? Files.target(root,"../escape")) == nil)
         print("PASS naming, collision, undo, filtering, path safety")
+        let edited = root.appendingPathComponent("edited.mov")
+        try Files.fm.copyItem(at:src,to:edited)
+        let copy = Change(edited,nil)
+        let originalStamp = try FileStamp(edited)
+        let handle = try FileHandle(forWritingTo:edited)
+        try handle.write(contentsOf:Data([7,8,9]))
+        try handle.close()
+        try Files.fm.setAttributes([.modificationDate:date],ofItemAtPath:edited.path)
+        precondition(originalStamp.sameFile(edited))
+        do { try copy.undo(); fatalError("discarded edited copy") }
+        catch { precondition(error.localizedDescription.contains(edited.lastPathComponent)) }
+        let preserved = try Data(contentsOf:edited)
+        precondition(preserved == Data([7,8,9]))
+
+        let old = root.appendingPathComponent("old.mov")
+        let moved = Change(edited,old)
+        try Data([1,2,3,4]).write(to:edited)
+        try Files.fm.setAttributes([.modificationDate:date],ofItemAtPath:edited.path)
+        do { try moved.undo(); fatalError("size change ignored") } catch {}
+        let replaced = Change(edited,old)
+        try Files.fm.moveItem(at:edited,to:root.appendingPathComponent("saved.mov"))
+        try Data([4,3,2,1]).write(to:edited)
+        try Files.fm.setAttributes([.modificationDate:date],ofItemAtPath:edited.path)
+        do { try replaced.undo(); fatalError("moved replacement") } catch {}
+        precondition(!Files.fm.fileExists(atPath:old.path))
+        let folder = root.appendingPathComponent("folder",isDirectory:true)
+        try Files.fm.createDirectory(at:folder,withIntermediateDirectories:false)
+        let created = Change(folder,nil)
+        let child = folder.appendingPathComponent(".hidden")
+        try Data([8]).write(to:child)
+        do { try created.undo(); fatalError("discarded nonempty folder") } catch {}
+        precondition(Files.fm.fileExists(atPath:child.path))
+        print("PASS undo preserves edited copy, resized file, replacement and hidden child")
         if CommandLine.arguments.contains("--trash") {
+            try Files.fm.removeItem(at:child)
+            try created.undo()
+            precondition(!Files.fm.fileExists(atPath:folder.path))
             let trashed = try Files.trash(src)
             try Change(trashed,src).undo()
             let bytes = try Data(contentsOf:src)
