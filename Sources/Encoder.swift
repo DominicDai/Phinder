@@ -99,7 +99,7 @@ enum Encoder {
         let vo = AVAssetReaderVideoCompositionOutput(videoTracks:[v],videoSettings:[kCVPixelBufferPixelFormatTypeKey as String:pixels])
         vo.videoComposition = composition
         let ext = outputExtension(for:first.url)
-        let out = first.url.deletingLastPathComponent().appendingPathComponent("Phinder-"+UUID().uuidString+".pending."+ext)
+        let out = first.url.deletingLastPathComponent().appendingPathComponent("Phinder-"+UUID().uuidString+".phinder_pending."+ext)
         let registration = ActiveOutput(out)
         let writer = try AVAssetWriter(outputURL:out,fileType:ext == "mov" ? .mov:.mp4)
         var done = false

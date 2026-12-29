@@ -127,6 +127,7 @@ import SwiftUI
         print("PASS ABR size estimate, rate guard and 24 FPS")
         let custom = try await Encoder.run([url],quality:1,cap:25,cq:0.64,allowSoftware:fallback){_ in}
         defer { try? Files.fm.removeItem(at:custom.output) }
+        precondition(custom.output.lastPathComponent.hasSuffix(".phinder_pending.mov"))
         let cqClip = try await Clip(custom.output)
         precondition(abs(cqClip.fps-25)<0.1)
         try await checkComparison(url,custom.output)
@@ -179,7 +180,7 @@ import SwiftUI
             precondition(result.suggestedFilename == (q == 3 ? "雪山.晨曦.01-HEVC.mov" : "test-HEVC.mov"))
             precondition(result.ownsOutput)
             precondition(result.output.deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path)
-            precondition(result.output.lastPathComponent.hasSuffix(".pending.mov"))
+            precondition(result.output.lastPathComponent.hasSuffix(".phinder_pending.mov"))
             let clip = try await Clip(result.output)
             precondition(clip.size.width == 640 && clip.size.height == 360 && abs(clip.duration.seconds - (q==3 ? 2:1)) < 0.12)
             let format = try await clip.track.load(.formatDescriptions).first
