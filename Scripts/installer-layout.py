@@ -7,8 +7,8 @@ from mac_alias.bookmark import kBookmarkVolumePath, kBookmarkVolumeURL, URL
 
 root = Path(sys.argv[1])
 store = str(root / ".DS_Store")
-positions = {"Phinder.app": (140, 165), "Applications": (520, 165), "Install.gif": (330, 338)}
-background = root / ".background/background.png"
+positions = {"Phinder.app": (140, 194), "Applications": (520, 194)}
+background = root / ".background/background-multi.tiff"
 if sys.argv[2] == "write":
     alias = Alias.for_file(str(background))
     # Avoid embedding the packager's home or build directory in the image.
@@ -23,9 +23,9 @@ if sys.argv[2] == "write":
         ds["."]["icvl"] = ("type", b"icnv")
         ds["."]["bwsp"] = dict(ShowStatusBar=False, ShowPathbar=False, ShowSidebar=False,
                                ShowToolbar=False, ShowTabView=False, ContainerShowSidebar=False,
-                               WindowBounds="{{110, 100}, {660, 488}}")
-        ds["."]["icvp"] = dict(viewOptionsVersion=1, arrangeBy="none", iconSize=88.0,
-                               textSize=13.0, gridSpacing=100.0, showItemInfo=False,
+                               WindowBounds="{{110, 100}, {660, 356}}")
+        ds["."]["icvp"] = dict(viewOptionsVersion=1, arrangeBy="none", iconSize=96.0,
+                               textSize=15.0, gridSpacing=100.0, showItemInfo=False,
                                labelOnBottom=True, showIconPreview=True, backgroundType=2,
                                backgroundColorRed=1.0, backgroundColorGreen=1.0, backgroundColorBlue=1.0,
                                gridOffsetX=0.0, gridOffsetY=0.0, scrollPositionX=0.0, scrollPositionY=0.0,
@@ -34,6 +34,7 @@ if sys.argv[2] == "write":
             ds[name]["Iloc"] = point
 
 with DSStore.open(store, "r") as ds:
+    assert {p.name for p in root.iterdir() if not p.name.startswith(".")} == set(positions)
     for name, point in positions.items():
         assert (root / name).exists() and ds[name]["Iloc"] == point
     assert ds["."]["bwsp"]["ShowToolbar"] is False

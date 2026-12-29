@@ -23,6 +23,7 @@ cleanup() {
 }
 trap cleanup EXIT
 swift -module-cache-path .build/modules Scripts/Installer.swift "$stage"
+tiffutil -cathidpicheck "$stage/background.tiff" "$stage/background@2x.tiff" -out "$stage/background-multi.tiff"
 for cpu in arm64 x86_64; do
     case "$cpu" in
         arm64) label=AppleSilicon ;;
@@ -51,7 +52,7 @@ for cpu in arm64 x86_64; do
     hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mountpoint" "$dir/app.dmg"
     [[ "$(readlink "$mountpoint/Applications")" == /Applications ]]
     python3 Scripts/installer-layout.py "$mountpoint" verify
-    cmp "$stage/Install.gif" "$mountpoint/Install.gif"
+    cmp "$stage/background-multi.tiff" "$mountpoint/.background/background-multi.tiff"
     ditto "$mountpoint/Phinder.app" "$dir/installed/Phinder.app"
     hdiutil detach -quiet "$mountpoint"
     mountpoint=""

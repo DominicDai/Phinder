@@ -3,81 +3,54 @@ import ImageIO
 import UniformTypeIdentifiers
 
 let root = URL(fileURLWithPath:CommandLine.arguments[1],isDirectory:true)
-let icon = NSImage(contentsOfFile:"Assets/Phinder.png")!
-let blue = NSColor(srgbRed:0.06,green:0.38,blue:0.87,alpha:1)
-let ink = NSColor(srgbRed:0.09,green:0.17,blue:0.30,alpha:1)
+let ink = NSColor(srgbRed:0.06,green:0.13,blue:0.25,alpha:1)
+let blue = NSColor(srgbRed:0.04,green:0.35,blue:0.83,alpha:1)
 
-func artwork(progress:Double?) -> CGImage {
-    let height:CGFloat = progress == nil ? 490 : 280
-    let context = CGContext(data:nil,width:660,height:Int(height),bitsPerComponent:8,bytesPerRow:0,
+// Finder draws the two real icons. Only the website needs them baked in.
+func draw(_ filename:String, scale:Int, guide:Bool = false) {
+    let context = CGContext(data:nil,width:660*scale,height:330*scale,bitsPerComponent:8,bytesPerRow:0,
                             space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.scaleBy(x:CGFloat(scale),y:CGFloat(scale))
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(cgContext:context,flipped:false)
     defer { NSGraphicsContext.restoreGraphicsState() }
-    let rect = CGRect(x:0,y:0,width:660,height:height)
-    NSGradient(starting:NSColor(srgbRed:0.86,green:0.93,blue:1,alpha:1),ending:.white)!.draw(in:rect,angle:90)
-    func title(_ line:String,_ top:CGFloat,_ size:CGFloat,_ weight:NSFont.Weight,_ color:NSColor) {
+    let rect = CGRect(x:0,y:0,width:660,height:330)
+    NSGradient(starting:NSColor(srgbRed:0.87,green:0.93,blue:1,alpha:1),ending:.white)!.draw(in:rect,angle:90)
+
+    func label(_ line:String, x:CGFloat = 330, top:CGFloat, size:CGFloat, weight:NSFont.Weight, color:NSColor) {
         let attrs:[NSAttributedString.Key:Any] = [.font:NSFont.systemFont(ofSize:size,weight:weight),.foregroundColor:color]
-        let s=line as NSString
-        s.draw(at:NSPoint(x:(660-s.size(withAttributes:attrs).width)/2,y:height-top-size),withAttributes:attrs)
+        let text = line as NSString
+        let bounds = text.size(withAttributes:attrs)
+        text.draw(at:NSPoint(x:(x-bounds.width/2).rounded(),y:(330-top-bounds.height).rounded()),withAttributes:attrs)
     }
-    title("Phinder",23,30,.bold,ink)
-    title("拖动到应用程序   /   Drag to Applications",69,15,.medium,ink)
-    let y=height-165
-    for i in 0..<3 {
-        let path=NSBezierPath()
-        let x=CGFloat(288+32*i)
-        path.move(to:NSPoint(x:x,y:y+16))
-        path.line(to:NSPoint(x:x+16,y:y))
-        path.line(to:NSPoint(x:x,y:y-16))
-        path.lineWidth=7
-        path.lineJoinStyle = .round
-        path.lineCapStyle = .round
-        blue.withAlphaComponent(0.26+Double(i)*0.32).setStroke()
-        path.stroke()
-    }
-    if let p=progress {
-        let x=CGFloat(140+380*p)
-        let box=CGRect(x:90,y:y-50,width:100,height:100)
-        icon.draw(in:box,from:.zero,operation:.sourceOver,fraction:0.35)
-        blue.setFill()
-        NSBezierPath(roundedRect:CGRect(x:470,y:y-37,width:100,height:70),xRadius:9,yRadius:9).fill()
-        NSBezierPath(roundedRect:CGRect(x:470,y:y+16,width:45,height:30),xRadius:6,yRadius:6).fill()
-        for (name,center) in [("Phinder",140.0),("Applications",520.0)] {
-            let attrs:[NSAttributedString.Key:Any] = [.font:NSFont.systemFont(ofSize:15,weight:.medium),.foregroundColor:ink]
-            let label = name as NSString
-            label.draw(at:NSPoint(x:center-label.size(withAttributes:attrs).width/2,y:36),withAttributes:attrs)
+    label("将 Phinder 拖到「应用程序」",top:30,size:26,weight:.bold,color:ink)
+    label("Drag Phinder to Applications",top:73,size:18,weight:.medium,color:ink)
+    let arrow = NSBezierPath()
+    arrow.move(to:NSPoint(x:273,y:136))
+    arrow.line(to:NSPoint(x:387,y:136))
+    arrow.move(to:NSPoint(x:364,y:159))
+    arrow.line(to:NSPoint(x:387,y:136))
+    arrow.line(to:NSPoint(x:364,y:113))
+    arrow.lineWidth=7
+    arrow.lineJoinStyle = .round
+    arrow.lineCapStyle = .round
+    blue.setStroke()
+    arrow.stroke()
+    if guide {
+        NSImage(contentsOfFile:"Assets/Phinder.png")!.draw(in:CGRect(x:94,y:90,width:92,height:92))
+        NSColor(srgbRed:0.12,green:0.59,blue:0.98,alpha:1).setFill()
+        NSBezierPath(roundedRect:CGRect(x:475,y:101,width:90,height:65),xRadius:8,yRadius:8).fill()
+        NSBezierPath(roundedRect:CGRect(x:475,y:145,width:40,height:29),xRadius:6,yRadius:6).fill()
+        for (name,x) in [("Phinder",140.0),("Applications",520.0)] {
+            label(name,x:x,top:250,size:16,weight:.medium,color:ink)
         }
-        icon.draw(in:box.offsetBy(dx:x-140,dy:sin(p * .pi)*20),from:.zero,operation:.sourceOver,fraction:1)
-        let cursor = NSBezierPath()
-        let tip = NSPoint(x:x+18,y:y+sin(p * .pi)*20-12)
-        cursor.move(to:tip)
-        for point in [(0,-25),(6,-19),(11,-29),(16,-26),(11,-17),(20,-17)] {
-            cursor.line(to:NSPoint(x:tip.x+CGFloat(point.0),y:tip.y+CGFloat(point.1)))
-        }
-        cursor.close()
-        cursor.lineWidth=3
-        NSColor.white.setStroke()
-        cursor.stroke()
-        ink.setFill()
-        cursor.fill()
-    } else {
-        title("选中下方演示后按空格   /   Select the guide and press Space",268,13,.medium,ink)
     }
-    return context.makeImage()!
+    let type = guide ? UTType.png : UTType.tiff
+    let target = CGImageDestinationCreateWithURL(root.appendingPathComponent(filename) as CFURL,type.identifier as CFString,1,nil)!
+    CGImageDestinationAddImage(target,context.makeImage()!,[kCGImagePropertyDPIWidth:72*scale,kCGImagePropertyDPIHeight:72*scale] as CFDictionary)
+    precondition(CGImageDestinationFinalize(target))
 }
 
-let png=CGImageDestinationCreateWithURL(root.appendingPathComponent("background.png") as CFURL,UTType.png.identifier as CFString,1,nil)!
-CGImageDestinationAddImage(png,artwork(progress:nil),nil)
-precondition(CGImageDestinationFinalize(png))
-let url=root.appendingPathComponent("Install.gif")
-let count=30
-let gif=CGImageDestinationCreateWithURL(url as CFURL,UTType.gif.identifier as CFString,count,nil)!
-CGImageDestinationSetProperties(gif,[kCGImagePropertyGIFDictionary:[kCGImagePropertyGIFLoopCount:0]] as CFDictionary)
-for frame in 0..<count {
-    let t=min(1,max(0,Double(frame-4)/19))
-    CGImageDestinationAddImage(gif,artwork(progress:t*t*(3-2*t)),
-        [kCGImagePropertyGIFDictionary:[kCGImagePropertyGIFDelayTime:0.08]] as CFDictionary)
-}
-precondition(CGImageDestinationFinalize(gif))
-precondition(CGImageSourceGetCount(CGImageSourceCreateWithURL(url as CFURL,nil)!) == count)
+draw("background.tiff",scale:1)
+draw("background@2x.tiff",scale:2)
+draw("Install.png",scale:2,guide:true)
