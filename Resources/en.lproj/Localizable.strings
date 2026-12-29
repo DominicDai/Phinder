@@ -92,7 +92,7 @@
 "Merged" = "Merged";
 "Saved to " = "Saved to ";
 "Source changed. Save as a new file." = "Source changed. Save as a new file.";
-"Replacement failed. Original remains at " = "Replacement failed. Original remains at ";
+"Replacement interrupted. Check the source, Trash and recovery path: %@" = "Replacement interrupted. Check the source, Trash and recovery path: %@";
 "Invalid filename." = "Invalid filename.";
 "No available filename." = "No available filename.";
 "Cannot move a folder into itself." = "Cannot move a folder into itself.";

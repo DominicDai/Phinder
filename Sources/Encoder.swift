@@ -85,6 +85,62 @@ struct Render {
         return saved
     }
 
+    // Keep the source path occupied even if the process exits at the swap.
+    func replaceOriginal(trash: (URL) throws -> URL = Files.trash) throws {
+        guard sources.count == 1, let source = sources.first, !hdr, bytes < originalBytes,
+              ["mov","mp4"].contains(source.pathExtension.lowercased()),
+              source.pathExtension.lowercased() == output.pathExtension.lowercased(),
+              source.deletingLastPathComponent().standardizedFileURL == output.deletingLastPathComponent().standardizedFileURL,
+              ownsOutput, unchanged() else {
+            throw Problem(L("Source changed. Save as a new file."))
+        }
+        let folder = source.deletingLastPathComponent()
+            .appendingPathComponent("Phinder-Recovery-" + UUID().uuidString, isDirectory:true)
+        let staged = folder.appendingPathComponent(source.lastPathComponent)
+        let registration = ActiveOutput(folder)
+        try Files.fm.createDirectory(at:folder, withIntermediateDirectories:false)
+        defer {
+            // Never remove a nonempty recovery directory.
+            _ = rmdir(folder.path)
+            withExtendedLifetime(registration) {}
+        }
+        let recovery = Problem(LF("Replacement interrupted. Check the source, Trash and recovery path: %@", staged.path))
+        func matches(_ url:URL, _ stamp:FileStamp) -> Bool { (try? FileStamp(url)) == stamp }
+        func swap() throws {
+            guard renamex_np(source.path, staged.path, UInt32(RENAME_SWAP)) == 0 else {
+                let code = errno
+                throw POSIXError(POSIXErrorCode(rawValue:code) ?? .EIO)
+            }
+        }
+
+        func restorePreview() throws {
+            guard matches(staged,outputStamp) else { throw recovery }
+            do { try Files.renameExclusive(staged,to:output) } catch { throw recovery }
+        }
+        try Files.renameExclusive(output,to:staged)
+        do {
+            guard unchanged(), matches(staged,outputStamp) else {
+                throw Problem(L("Source changed. Save as a new file."))
+            }
+            try swap()
+        } catch {
+            try restorePreview()
+            throw error
+        }
+
+        let original = inputs[0]
+        guard matches(source,outputStamp), matches(staged,original) else { throw recovery }
+        do {
+            _ = try trash(staged)
+        } catch {
+            // Roll back only while both entries are still ours.
+            guard matches(source,outputStamp), matches(staged,original) else { throw recovery }
+            do { try swap() } catch { throw recovery }
+            try restorePreview()
+            throw error
+        }
+    }
+
     func unchanged() -> Bool {
         inputs.count == sources.count && zip(sources,inputs).allSatisfy { (try? FileStamp($0.0)) == $0.1 }
     }

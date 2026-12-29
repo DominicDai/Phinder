@@ -92,7 +92,7 @@
 "Merged" = "合并";
 "Saved to " = "已另存至 ";
 "Source changed. Save as a new file." = "源文件发生变化，请另存";
-"Replacement failed. Original remains at " = "替换失败，原件仍在 ";
+"Replacement interrupted. Check the source, Trash and recovery path: %@" = "替换中断，请检查原路径、废纸篓及恢复路径：%@";
 "Invalid filename." = "文件名无效";
 "No available filename." = "没有可用的文件名";
 "Cannot move a folder into itself." = "无法移入自身";

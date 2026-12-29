@@ -62,10 +62,61 @@ import SwiftUI
         print("PASS dual AVPlayerView comparison after encoding")
     }
 
+    static func checkReplacement(_ root:URL) throws {
+        let dir = root.appendingPathComponent("replacement",isDirectory:true)
+        try Files.fm.createDirectory(at:dir,withIntermediateDirectories:false)
+        let source = dir.appendingPathComponent("雪山.MOV")
+        let output = dir.appendingPathComponent("test.phinder_pending.mov")
+        try Data([1,2,3]).write(to:source)
+        try Data([4]).write(to:output)
+        let result = Render(sources:[source],output:output,hdr:false,registration:ActiveOutput(output),
+                            outputStamp:try FileStamp(output),inputs:[try FileStamp(source)],size:.zero)
+        var recovery:URL?
+        do {
+            try result.replaceOriginal { staged in
+                recovery = staged
+                let current = try FileStamp(source), backup = try FileStamp(staged)
+                precondition(current == result.outputStamp && backup == result.inputs[0])
+                throw Problem("simulated trash failure")
+            }
+            fatalError("expected rollback")
+        } catch { precondition(error.localizedDescription == "simulated trash failure") }
+        precondition(result.unchanged() && result.ownsOutput)
+        precondition(!Files.fm.fileExists(atPath:recovery!.deletingLastPathComponent().path))
+
+        do {
+            try result.replaceOriginal { staged in
+                recovery = staged
+                try Data([9]).write(to:source,options:.atomic)
+                throw Problem("changed during trash")
+            }
+            fatalError("unsafe rollback")
+        } catch { precondition(error.localizedDescription.contains(recovery!.path)) }
+        let preserved = try Data(contentsOf:recovery!), other = try Data(contentsOf:source)
+        precondition(preserved == Data([1,2,3]) && other == Data([9]))
+        let testSource = dir.appendingPathComponent("success-\(UUID().uuidString).mov")
+        try Data([1,2,3]).write(to:testSource)
+        try Data([4]).write(to:output)
+        let success = Render(sources:[testSource],output:output,hdr:false,registration:ActiveOutput(output),
+                             outputStamp:try FileStamp(output),inputs:[try FileStamp(testSource)],size:.zero)
+        var trashed:URL?
+        try success.replaceOriginal { staged in
+            let url = try Files.trash(staged)
+            trashed = url
+            return url
+        }
+        let restored = dir.appendingPathComponent("retrieved.mov")
+        try Files.move(trashed!,to:restored)
+        let before = try Data(contentsOf:restored), after = try Data(contentsOf:testSource)
+        precondition(before == Data([1,2,3]) && after == Data([4]) && !success.ownsOutput)
+        print("PASS atomic replacement, Trash recovery, rollback and conflict protection")
+    }
+
     static func main() async throws {
         let root = Files.fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try Files.fm.createDirectory(at:root,withIntermediateDirectories:true)
         defer { try? Files.fm.removeItem(at:root) }
+        try checkReplacement(root)
         for (ext,expected) in [("MP4","mp4"),("mov","mov"),("m4v","mov"),("avi","mov")] {
             precondition(Encoder.outputExtension(for:root.appendingPathComponent("sample."+ext)) == expected)
         }
@@ -92,7 +143,7 @@ import SwiftUI
         input.markAsFinished()
         await writer.finishWriting()
         let original = try Data(contentsOf:url)
-        let item = try Item.scan(root).first!
+        guard let item = try Item.scan(root).first(where: { $0.name == url.lastPathComponent }) else { throw Problem("Missing test video") }
         let details = await MediaDetails.read(item)
         precondition(details?.resolution == "640 × 360" && details?.frameRate == "30 FPS")
         let rate = MediaDetails(pixels:.zero, fps:59.94).frameRate

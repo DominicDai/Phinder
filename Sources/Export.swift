@@ -388,21 +388,22 @@ struct OutputPreview:View {
         }
     }
     func replace(_ r:Render){
-        let src=r.sources[0]
-        do {
-            guard r.ownsOutput, r.unchanged(), !r.hdr, r.bytes < r.originalBytes else {
-                throw Problem(L("Source changed. Save as a new file."))
+        guard !Workshop.shared.saving else { return }
+        Workshop.shared.saving = true
+        message = ""
+        original.pause()
+        output.pause()
+        Task {
+            defer { Workshop.shared.saving = false }
+            do {
+                try await Task.detached(priority:.userInitiated) { try r.replaceOriginal() }.value
+                Workspace.notifyChanges(in:[r.sources[0].deletingLastPathComponent()])
+                next()
+            } catch {
+                message = error.localizedDescription
+                Workspace.notifyChanges(in:[r.sources[0].deletingLastPathComponent()])
             }
-            let backup=try Files.trash(src)
-            do { try Files.move(r.output,to:src) }
-            catch {
-                do { try Files.move(backup,to:src) }
-                catch {message=L("Replacement failed. Original remains at ")+backup.path;return}
-                throw error
-            }
-            Workspace.notifyChanges(in: [src.deletingLastPathComponent()])
-            next()
-        } catch { message=error.localizedDescription }
+        }
     }
     func next(){
         original.pause();output.pause()
