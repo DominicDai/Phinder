@@ -227,3 +227,5 @@
 "Already named correctly" = "名称已符合规则";
 "Press ⌘Z after closing to undo the renames." = "关闭后按 ⌘Z 可撤销本次改名。";
 "A file operation is in progress. Please quit again when it finishes." = "正在处理文件，请在操作完成后再退出。";
+"Saving video…" = "正在保存视频…";
+"Saved video changed or is missing. Originals were preserved." = "另存的视频已变化或不存在，已保留原片。";

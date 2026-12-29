@@ -187,8 +187,30 @@ import SwiftUI
             precondition(format?.mediaSubType == .hevc)
             let source = try Data(contentsOf:url)
             precondition(source == original)
+            if q == 0 {
+                let dest = root.appendingPathComponent("saved.mov")
+                let saved = try result.save(to:dest)
+                precondition(saved.unchanged && !result.ownsOutput)
+                try Files.fm.removeItem(at:dest)
+                precondition(!saved.unchanged)
+            }
             if q == 3 {
                 precondition(result.unchanged())
+                let folder = root.appendingPathComponent("exports",isDirectory:true)
+                try Files.fm.createDirectory(at:folder,withIntermediateDirectories:false)
+                let dest = folder.appendingPathComponent(result.suggestedFilename)
+                try Data([42]).write(to:dest)
+                do { _ = try result.save(to:dest); fatalError("overwrote destination") } catch {}
+                let existing = try Data(contentsOf:dest)
+                precondition(existing == Data([42]) && result.ownsOutput)
+                try Files.fm.removeItem(at:dest)
+                let saved = try result.save(to:dest)
+                let contents = try Files.fm.contentsOfDirectory(atPath:folder.path)
+                precondition(contents == [dest.lastPathComponent] && saved.unchanged && result.ownsOutput)
+                precondition(Files.fm.contentsEqual(atPath:dest.path,andPath:result.output.path))
+                try Data([0]).write(to:dest)
+                precondition(!saved.unchanged && result.unchanged())
+                print("PASS video save, collision, retry and changed destination")
                 let date = try first.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate!
                 try Files.fm.moveItem(at:first,to:root.appendingPathComponent("old-first.mov"))
                 try original.write(to:first)
@@ -197,6 +219,9 @@ import SwiftUI
                 try Files.fm.moveItem(at:result.output,to:root.appendingPathComponent("old-output.mov"))
                 try Data([1]).write(to:result.output)
                 precondition(!result.ownsOutput)
+                let retry = folder.appendingPathComponent("retry.mov")
+                do { _ = try result.save(to:retry); fatalError("saved changed output") } catch {}
+                precondition(!Files.fm.fileExists(atPath:retry.path))
                 print("PASS reject replaced merge input and output")
             }
             print("PASS",q,clip.size,clip.duration.seconds,result.bytes)

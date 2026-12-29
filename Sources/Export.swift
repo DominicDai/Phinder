@@ -283,7 +283,7 @@ struct OutputPreview:View {
     let finished:() -> Void
     private var merged:Bool { r.sources.count > 1 }
     @State private var message = ""
-    @State private var clean = false
+    @State private var saved: SavedOutput?
     @State private var confirm = false
     @State private var original = AVPlayer()
     @State private var output = AVPlayer()
@@ -321,7 +321,11 @@ struct OutputPreview:View {
             if !message.isEmpty { Text(message).font(.callout).foregroundStyle(.secondary).lineLimit(2).textSelection(.enabled).help(message) }
             Divider()
             HStack {
-                if clean {
+                if Workshop.shared.saving {
+                    ProgressView().controlSize(.small)
+                    Text(L("Saving video…"))
+                    Spacer()
+                } else if saved != nil {
                     Button(L("Keep Originals")){next()}.buttonStyle(.borderedProminent)
                     Spacer()
                     Button(L("Choose Originals to Trash…")){confirm=true}.disabled(r.hdr || w.busy)
@@ -348,6 +352,10 @@ struct OutputPreview:View {
         }
         .confirmationDialog(L("Move these originals to the Trash?"),isPresented:$confirm) {
             Button(L("Move to Trash"),role:.destructive) {
+                guard saved?.unchanged == true else {
+                    message = L("Saved video changed or is missing. Originals were preserved.")
+                    return
+                }
                 guard r.unchanged(), !w.busy else {message=L("Original changed and was preserved.");return}
                 w.perform(.trash,r.sources,verified:Dictionary(zip(r.sources,r.inputs),uniquingKeysWith:{ first,_ in first }))
                 next()
@@ -362,16 +370,22 @@ struct OutputPreview:View {
         dialog.directoryURL=r.sources[0].deletingLastPathComponent()
         dialog.allowedContentTypes = r.output.pathExtension=="mov" ? [.quickTimeMovie]:[.mpeg4Movie]
         guard dialog.runModal() == .OK, let dest=dialog.url else{return}
-        do {
-            guard r.ownsOutput else { throw Problem(L("Output verification failed. Originals were preserved.")) }
-            if dest.deletingLastPathComponent().standardizedFileURL == r.output.deletingLastPathComponent().standardizedFileURL {
-                try Files.move(r.output,to:dest)
-            } else {
-                try Files.fm.copyItem(at:r.output,to:dest)
-            }
-            Workspace.notifyChanges(in: [dest.deletingLastPathComponent()])
-            if merged {clean=true;message=L("Saved to ")+dest.path}else{next()}
-        } catch {message=error.localizedDescription}
+        guard !Workshop.shared.saving else { return }
+        Workshop.shared.saving = true
+        message = ""
+        Task {
+            defer { Workshop.shared.saving = false }
+            do {
+                let result = try await Task.detached(priority:.userInitiated) {
+                    try r.save(to:dest)
+                }.value
+                Workspace.notifyChanges(in:[dest.deletingLastPathComponent()])
+                if merged {
+                    saved = result
+                    message = L("Saved to ") + dest.path
+                } else { next() }
+            } catch { message = error.localizedDescription }
+        }
     }
     func replace(_ r:Render){
         let src=r.sources[0]

@@ -11,7 +11,7 @@ import AVKit
 
 @MainActor final class FileOperationDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard Workspace.busyCount > 0 else { return .terminateNow }
+        guard Workspace.busyCount > 0 || Workshop.shared.saving else { return .terminateNow }
         let alert = NSAlert()
         alert.messageText = L("A file operation is in progress. Please quit again when it finishes.")
         alert.addButton(withTitle:L("OK"))

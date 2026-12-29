@@ -36,6 +36,12 @@ struct Clip {
     }
 }
 
+struct SavedOutput {
+    let url: URL
+    let stamp: FileStamp
+    var unchanged: Bool { (try? FileStamp(url)) == stamp }
+}
+
 struct Render {
     let sources:[URL]
     let output:URL
@@ -50,6 +56,35 @@ struct Render {
     var originalBytes:Int { inputs.reduce(0){ $0 + $1.size } }
     var bytes:Int { outputStamp.size }
     let size:CGSize
+    // Publish only a complete file. The final rename stays on the destination volume.
+    func save(to destination: URL) throws -> SavedOutput {
+        let invalid = Problem(L("Output verification failed. Originals were preserved."))
+        guard ownsOutput else { throw invalid }
+        let directory = destination.deletingLastPathComponent()
+        let target = try Files.target(directory, destination.lastPathComponent)
+        let saved: SavedOutput
+        if directory.standardizedFileURL == output.deletingLastPathComponent().standardizedFileURL {
+            try Files.renameExclusive(output, to:target)
+            saved = SavedOutput(url:target, stamp:outputStamp)
+        } else {
+            let temp = directory.appendingPathComponent("Phinder-" + UUID().uuidString + ".phinder_pending." + output.pathExtension)
+            let registration = ActiveOutput(temp)
+            defer { withExtendedLifetime(registration) {} }
+            try Files.fm.copyItem(at:output, to:temp)
+            let copy = try FileStamp(temp)
+            do {
+                guard ownsOutput, copy.size == bytes else { throw invalid }
+                try Files.renameExclusive(temp, to:target)
+            } catch {
+                if (try? FileStamp(temp)) == copy { try? Files.fm.removeItem(at:temp) }
+                throw error
+            }
+            saved = SavedOutput(url:target, stamp:copy)
+        }
+        guard saved.unchanged else { throw invalid }
+        return saved
+    }
+
     func unchanged() -> Bool {
         inputs.count == sources.count && zip(sources,inputs).allSatisfy { (try? FileStamp($0.0)) == $0.1 }
     }

@@ -146,14 +146,18 @@ enum Files {
         source.lastPathComponent.caseInsensitiveCompare(dest.lastPathComponent) == .orderedSame
     }
 
+    static func renameExclusive(_ source:URL, to dest:URL) throws {
+        guard renamex_np(source.path, dest.path, UInt32(RENAME_EXCL)) == 0 else {
+            let code = errno
+            if code == EEXIST { throw Problem(LF("“%@” already exists. Nothing was overwritten.",dest.lastPathComponent)) }
+            throw POSIXError(POSIXErrorCode(rawValue:code) ?? .EIO)
+        }
+    }
+
     static func move(_ source:URL, to dest:URL) throws {
         if isCaseRename(source, dest) {
             // Let the filesystem distinguish a spelling change from a separate entry.
-            guard renamex_np(source.path, dest.path, UInt32(RENAME_EXCL)) == 0 else {
-                let code = errno
-                if code == EEXIST { throw Problem(LF("“%@” already exists. Nothing was overwritten.",dest.lastPathComponent)) }
-                throw POSIXError(POSIXErrorCode(rawValue:code) ?? .EIO)
-            }
+            try renameExclusive(source,to:dest)
             return
         }
         let root = source.resolvingSymlinksInPath().standardizedFileURL.path + "/"

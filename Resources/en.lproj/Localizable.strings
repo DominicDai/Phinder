@@ -227,3 +227,5 @@
 "Already named correctly" = "Already named correctly";
 "Press ⌘Z after closing to undo the renames." = "Press ⌘Z after closing to undo the renames.";
 "A file operation is in progress. Please quit again when it finishes." = "A file operation is in progress. Please quit again when it finishes.";
+"Saving video…" = "Saving video…";
+"Saved video changed or is missing. Originals were preserved." = "Saved video changed or is missing. Originals were preserved.";

@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
     static let shared = Workshop()
     var urls = [URL]()
     var active = false
+    var saving = false
     var notice = ""
     @ObservationIgnored private(set) var window:NSWindow?
     @ObservationIgnored private(set) var preview:NSWindow?
