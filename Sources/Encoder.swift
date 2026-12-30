@@ -1,5 +1,6 @@
 import AVFoundation
 import VideoToolbox
+import os
 
 struct Clip {
     let url:URL
@@ -82,7 +83,6 @@ struct Render {
         sources[0].deletingPathExtension().lastPathComponent + "-HEVC." + output.pathExtension
     }
     let hdr:Bool
-    let registration:ActiveOutput
     let outputStamp:FileStamp
     let inputs:[FileStamp]
     var saveOnly = false
@@ -102,8 +102,6 @@ struct Render {
             saved = SavedOutput(url:target, stamp:outputStamp)
         } else {
             let temp = directory.appendingPathComponent("Phinder-" + UUID().uuidString + ".phinder_pending." + output.pathExtension)
-            let registration = ActiveOutput(temp)
-            defer { withExtendedLifetime(registration) {} }
             try Files.fm.copyItem(at:output, to:temp)
             let copy = try FileStamp(temp)
             do {
@@ -131,7 +129,7 @@ struct Render {
         let folder = source.deletingLastPathComponent()
             .appendingPathComponent("Phinder-Recovery-" + UUID().uuidString, isDirectory:true)
         let staged = folder.appendingPathComponent(source.lastPathComponent)
-        let registration = ActiveOutput(folder)
+        let registration = ActiveRecoveryFolder(folder)
         try Files.fm.createDirectory(at:folder, withIntermediateDirectories:false)
         defer {
             // Never remove a nonempty recovery directory.
@@ -183,6 +181,17 @@ struct Render {
 enum Encoder {
     static func outputExtension(for source:URL) -> String {
         source.pathExtension.lowercased() == "mp4" ? "mp4" : "mov"
+    }
+
+    static func readingRanges(_ requested:[NSValue],duration:CMTime) -> [NSValue] {
+        // The writer rounds the last sample end up to a frame boundary.
+        // The reader rejects even a fractional frame beyond the timeline.
+        let available = CMTimeRange(start:.zero,duration:duration)
+        return requested.compactMap { value -> NSValue? in
+            let range = CMTimeRangeGetIntersection(value.timeRangeValue,otherRange:available)
+            guard range.isValid, !range.isEmpty else { return nil }
+            return NSValue(timeRange:range)
+        }
     }
 
     static func retrySinglePass(_ error:Error) -> Bool {
@@ -251,7 +260,6 @@ enum Encoder {
         vo.videoComposition = composition
         let ext = outputExtension(for:first.url)
         let out = first.url.deletingLastPathComponent().appendingPathComponent("Phinder-"+UUID().uuidString+".phinder_pending."+ext)
-        let registration = ActiveOutput(out)
         let writer = try AVAssetWriter(outputURL:out,fileType:ext == "mov" ? .mov:.mp4)
         var done = false
         var created:FileStamp?
@@ -308,24 +316,51 @@ enum Encoder {
         var last = -1
         if multi {
             // Let the writer choose the number of passes and the exact ranges to reread.
-            let events = AsyncStream<Void>.makeStream()
-            defer { events.continuation.finish() }
+            let passReady = OSAllocatedUnfairLock(initialState:false)
             videoInput.respondToEachPassDescription(on: DispatchQueue(label:"Phinder.videoPass")) {
-                events.continuation.yield(())
+                passReady.withLock { $0 = true }
             }
             var count = 0
             multiProgress(0)
-            for await _ in events.stream {
+            // Audio is written once. The muxer may need it before it can
+            // acknowledge the end of a video pass, including the last one.
+            func feedAudio() throws -> Bool {
+                guard streams.count > 1 else { return false }
+                let (source,sink) = streams[1]
+                guard sink.isReadyForMoreMediaData else { return false }
+                if let sample = source.copyNextSampleBuffer() {
+                    guard sink.append(sample) else { throw writer.error ?? Problem(L("Encoding failed.")) }
+                } else {
+                    sink.markAsFinished()
+                    streams.removeLast()
+                }
+                return true
+            }
+            while true {
+                while !passReady.withLock({ ready in
+                    defer { ready = false }
+                    return ready
+                }) {
+                    try Task.checkCancellation()
+                    if let error = writer.error ?? reader.error { throw error }
+                    if try !feedAudio() { try await Task.sleep(for:.milliseconds(3)) }
+                }
                 try Task.checkCancellation()
                 if let error = writer.error ?? reader.error { throw error }
                 guard let pass = videoInput.currentPassDescription else { break }
-                if count > 0 { vo.reset(forReadingTimeRanges: pass.sourceTimeRanges) }
+                if count > 0 {
+                    let ranges = readingRanges(pass.sourceTimeRanges,duration:time)
+                    guard !ranges.isEmpty else { throw Problem(L("Encoding failed.")) }
+                    vo.reset(forReadingTimeRanges:ranges)
+                }
                 count += 1
                 stage(LF("Pass %d", count))
                 while true {
                     try Task.checkCancellation()
                     if let error = writer.error ?? reader.error { throw error }
+                    let audioAdvanced = try feedAudio()
                     guard videoInput.isReadyForMoreMediaData else {
+                        if audioAdvanced { continue }
                         try await Task.sleep(for:.milliseconds(3))
                         continue
                     }
@@ -347,7 +382,7 @@ enum Encoder {
             vo.markConfigurationAsFinal()
             videoInput.markAsFinished()
             streams.removeFirst()
-            if audio { stage(L("Processing audio")) }
+            if !streams.isEmpty { stage(L("Processing audio")) }
         } else { stage(retrying ? L("Retrying in single pass") : passes.label) }
         while !streams.isEmpty {
             try Task.checkCancellation()
@@ -394,7 +429,7 @@ enum Encoder {
         guard try urls.map(FileStamp.init) == inputs else { throw Problem(L("Original changed and was preserved.")) }
         let stamp = try FileStamp(out)
         if let created, !created.sameFile(out) { throw Problem(L("Cannot verify file identity.")) }
-        let result = Render(passes:passes,sources:urls,output:out,hdr:first.hdr,registration:registration,outputStamp:stamp,inputs:inputs,saveOnly:clips.contains { $0.saveOnly },size:size)
+        let result = Render(passes:passes,sources:urls,output:out,hdr:first.hdr,outputStamp:stamp,inputs:inputs,saveOnly:clips.contains { $0.saveOnly },size:size)
         done = true
         progress(1)
         return result

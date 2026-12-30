@@ -41,16 +41,16 @@ struct FileStamp: Equatable {
     }
 }
 
-// Only outputs owned by a live job are excluded. Never delete by filename.
-final class ActiveOutput {
+// Only the short-lived replacement recovery folder is private.
+final class ActiveRecoveryFolder {
     private static let lock = NSLock()
     private static var names = Set<String>()
     let url:URL
     init(_ url:URL) {
         self.url = url
-        _ = Self.lock.withLock { Self.names.insert(url.lastPathComponent) }
+        _ = Self.lock.withLock { Self.names.insert(url.standardizedFileURL.path) }
     }
-    deinit { _ = Self.lock.withLock { Self.names.remove(url.lastPathComponent) } }
+    deinit { _ = Self.lock.withLock { Self.names.remove(url.standardizedFileURL.path) } }
     static func snapshot() -> Set<String> { lock.withLock { names } }
 }
 
@@ -67,9 +67,9 @@ struct Item: Identifiable, Hashable {
         let keys: Set<URLResourceKey> = [.isSymbolicLinkKey,.isDirectoryKey,.isPackageKey,.contentModificationDateKey,.fileSizeKey]
         var types: [String: (Bool, Bool)] = [:]
         let urls = try FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:Array(keys),options:.skipsHiddenFiles)
-        let active = ActiveOutput.snapshot()
+        let active = ActiveRecoveryFolder.snapshot()
         return try urls.compactMap { url -> Item? in
-            if !active.isEmpty && active.contains(url.lastPathComponent) { return nil }
+            if !active.isEmpty && active.contains(url.standardizedFileURL.path) { return nil }
             try Task.checkCancellation()
             let v = try? url.resourceValues(forKeys:keys)
             let ext = url.pathExtension.lowercased()

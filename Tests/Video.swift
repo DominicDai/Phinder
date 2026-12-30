@@ -69,7 +69,7 @@ import SwiftUI
         let output = dir.appendingPathComponent("test.phinder_pending.mov")
         try Data([1,2,3]).write(to:source)
         try Data([4]).write(to:output)
-        let result = Render(sources:[source],output:output,hdr:false,registration:ActiveOutput(output),
+        let result = Render(sources:[source],output:output,hdr:false,
                             outputStamp:try FileStamp(output),inputs:[try FileStamp(source)],size:.zero)
         var recovery:URL?
         do {
@@ -97,7 +97,7 @@ import SwiftUI
         let testSource = dir.appendingPathComponent("success-\(UUID().uuidString).mov")
         try Data([1,2,3]).write(to:testSource)
         try Data([4]).write(to:output)
-        let success = Render(sources:[testSource],output:output,hdr:false,registration:ActiveOutput(output),
+        let success = Render(sources:[testSource],output:output,hdr:false,
                              outputStamp:try FileStamp(output),inputs:[try FileStamp(testSource)],size:.zero)
         var trashed:URL?
         try success.replaceOriginal { staged in
@@ -185,6 +185,13 @@ import SwiftUI
             precondition(!EncodingPasses.wantsMultiple(abr:false, quality:q))
             precondition(EncodingPasses.wantsMultiple(abr:true, quality:q) == (q != 0))
         }
+        let duration = CMTime(value:16536,timescale:600)
+        let rounded = CMTimeRange(start:.zero,duration:CMTime(value:16540,timescale:600))
+        let ranges = Encoder.readingRanges([NSValue(timeRange:rounded)],duration:duration)
+        precondition(ranges.count == 1 && ranges[0].timeRangeValue.end == duration)
+        let partial = CMTimeRange(start:CMTime(value:12,timescale:1),duration:CMTime(value:2,timescale:1))
+        precondition(Encoder.readingRanges([NSValue(timeRange:partial)],duration:duration).first?.timeRangeValue == partial)
+        print("PASS multipass range clipping and partial rereads")
         func failure(_ code:Int, domain:String = NSOSStatusErrorDomain) -> NSError {
             NSError(domain:AVFoundationErrorDomain,code:AVError.unknown.rawValue,userInfo:[
                 NSUnderlyingErrorKey:NSError(domain:domain,code:code)
@@ -228,7 +235,7 @@ import SwiftUI
         try await checkComparison(url,custom.output)
         try await checkWorkshop(custom)
         let listed = try Item.scan(root)
-        precondition(!listed.contains { $0.name == custom.output.lastPathComponent })
+        precondition(listed.contains { $0.name == custom.output.lastPathComponent && $0.video && custom.outputStamp.sameFile($0.url) })
         let alternate = root.appendingPathComponent("alternate.mov")
         try Files.fm.copyItem(at:url,to:alternate)
         let before = try FileStamp(alternate)
@@ -237,7 +244,7 @@ import SwiftUI
         try original.write(to:alternate)
         try Files.fm.setAttributes([.modificationDate:modified],ofItemAtPath:alternate.path)
         precondition(!before.sameFile(alternate))
-        print("PASS active output exclusion and same-name source replacement detection")
+        print("PASS active pending video visibility and same-name source replacement detection")
         for bitrate in [128000,320000] {
             let sound = root.appendingPathComponent("tone-\(bitrate).m4a")
             do {

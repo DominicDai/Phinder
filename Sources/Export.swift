@@ -286,6 +286,8 @@ struct Export:View {
         pausedForError = false
         message = ""
         guard let group=pending.first else { queue.active=false;return }
+        guard let first = group.first else { return }
+        let folder = first.deletingLastPathComponent()
         stage = ""
         progress=0
         job = Task {
@@ -293,7 +295,12 @@ struct Export:View {
                 let config = settings(group).wrappedValue
                 let target = abr ? config.rate(try plan(group)) : nil
                 let expected = group.compactMap { clips[$0]?.sourceStamp }
-                let rendered = try await Encoder.run(group,quality:config.preset,cap:config.cap,cq:config.value,mbps:target,allowSoftware:allowSoftware,expected:expected,stage:{ text in Task { @MainActor in stage = text } }){value in Task { @MainActor in progress=value }}
+                let rendered = try await Encoder.run(group,quality:config.preset,cap:config.cap,cq:config.value,mbps:target,allowSoftware:allowSoftware,expected:expected,stage:{ text in
+                    Task { @MainActor in
+                        if stage.isEmpty { Workspace.notifyChanges(in:[folder]) }
+                        stage = text
+                    }
+                }){value in Task { @MainActor in progress=value }}
                 result = rendered
                 queue.present(rendered) {
                     guard result?.output == rendered.output else { return }
@@ -315,6 +322,7 @@ struct Export:View {
                     message = [stage, error.localizedDescription + code].filter { !$0.isEmpty }.joined(separator:" · ")
                 }
             }
+            Workspace.notifyChanges(in:[folder])
             job=nil
         }
     }
@@ -424,7 +432,7 @@ struct OutputPreview:View {
                 let result = try await Task.detached(priority:.userInitiated) {
                     try r.save(to:dest)
                 }.value
-                Workspace.notifyChanges(in:[dest.deletingLastPathComponent()])
+                Workspace.notifyChanges(in:[dest.deletingLastPathComponent(),r.output.deletingLastPathComponent()])
                 if merged {
                     saved = result
                     message = L("Saved to ") + dest.path
@@ -453,7 +461,10 @@ struct OutputPreview:View {
     func next(){
         original.pause();output.pause()
         original.replaceCurrentItem(with:nil);output.replaceCurrentItem(with:nil)
-        if r.ownsOutput { try? Files.fm.removeItem(at:r.output) }
+        if r.ownsOutput {
+            try? Files.fm.removeItem(at:r.output)
+            Workspace.notifyChanges(in:[r.output.deletingLastPathComponent()])
+        }
         finished()
     }
 }
