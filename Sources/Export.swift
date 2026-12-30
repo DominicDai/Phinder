@@ -65,7 +65,6 @@ private struct WorkshopPicker: NSViewRepresentable {
 struct WorkshopEstimate: View {
     let original: Int
     let estimated: Int?
-    let abr: Bool
     let compact: Bool
 
     private var originalText:String { original > 0 ? bytes(original) : "—" }
@@ -94,7 +93,7 @@ struct WorkshopEstimate: View {
 
     var body:some View {
         HStack(spacing:compact ? 10 : 20) {
-            if abr, let n = estimated, let percent = Self.savings(original:original,estimated:n) {
+            if let n = estimated, let percent = Self.savings(original:original,estimated:n) {
                 let summary = LF(percent < 0 ? "Est. increase %.1f%%" : "Est. savings %.1f%%",abs(percent))
                 if compact {
                     VStack(spacing:5) {
@@ -118,14 +117,14 @@ struct WorkshopEstimate: View {
                 if compact { Text(L("Original size") + " " + originalText).font(.caption.bold()) }
                 else { figure(L("Original size"),originalText) }
                 Spacer(minLength:0)
-                Text(abr ? "—" : L("Size after encoding")).font(.caption).foregroundStyle(.secondary)
+                Text("—").font(.caption).foregroundStyle(.secondary)
             }
         }
         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
         .padding(.horizontal,compact ? 10 : 16)
         .frame(maxWidth:.infinity).frame(height:compact ? 42 : 68)
         .background(tint.opacity(0.09),in:RoundedRectangle(cornerRadius:compact ? 8 : 0))
-        .help(abr ? L("Estimated from duration and audio + video rates. Invalid items are skipped.") : L("Single pass · Higher CQ favors detail and generally produces larger files."))
+        .help(L("Estimated from duration and audio + video rates. Invalid items are skipped."))
     }
 }
 
@@ -213,8 +212,8 @@ struct Export:View {
     private func estimate(_ group:[URL], plan:VideoPlan, compact:Bool) -> some View {
         let sizes = group.compactMap { clips[$0]?.sourceStamp?.size }
         let total = sizes.count == group.count ? sizes.reduce(0,+) : 0
-        return WorkshopEstimate(original:total,estimated:abr ? plan.estimate(settings(group).wrappedValue.rate(plan)) : nil,
-                                abr:abr,compact:compact)
+        return WorkshopEstimate(original:total,estimated:plan.estimate(settings(group).wrappedValue.rate(plan)),
+                                compact:compact)
     }
 
     private func field<Content:View>(_ title:String, large:Bool, @ViewBuilder content:()->Content) -> some View {
@@ -236,39 +235,51 @@ struct Export:View {
             config.wrappedValue.cq = nil
             if abr { config.wrappedValue.text = nil }
         })
-        return VStack(spacing:6) {
-            HStack(spacing:large ? 22 : 15) {
-                field(L("FPS limit"),large:large) {
-                    WorkshopPicker(title:L("FPS limit"),selection:config.cap,choices:limits)
+        let expanded = large || merged
+        let rateControl = field(abr ? L("Target") : "CQ",large:large) {
+            HStack(spacing:6) {
+                if abr {
+                    TextField("",text:Binding(get:{ config.wrappedValue.text ?? String(format:"%.3g",plan.suggested) },set:{ config.wrappedValue.text=$0 }))
+                        .textFieldStyle(.roundedBorder).accessibilityLabel(L("Target"))
+                    Text("Mbps").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text(String(format:"%.2f",config.wrappedValue.value)).monospacedDigit()
+                    Slider(value:Binding(get:{ config.wrappedValue.value },set:{ config.wrappedValue.cq=($0*100).rounded()/100 }),in:0...1)
+                        .accessibilityLabel(L("Fixed quality"))
                 }
-                field(L("Quality preset"),large:large) {
-                    WorkshopPicker(title:L("Quality preset"),selection:preset,choices:presets)
-                }
-                field(abr ? L("Target") : "CQ",large:large) {
-                    HStack(spacing:6) {
-                        if abr {
-                            TextField("",text:Binding(get:{ config.wrappedValue.text ?? String(format:"%.3g",plan.suggested) },set:{ config.wrappedValue.text=$0 }))
-                                .textFieldStyle(.roundedBorder).accessibilityLabel(L("Target"))
-                            Text("Mbps").font(.caption).foregroundStyle(.secondary)
-                        } else {
-                            Text(String(format:"%.2f",config.wrappedValue.value)).monospacedDigit()
-                            Slider(value:Binding(get:{ config.wrappedValue.value },set:{ config.wrappedValue.cq=($0*100).rounded()/100 }),in:0...1)
-                                .accessibilityLabel(L("Fixed quality"))
-                        }
-                        Button {
-                            if abr { config.wrappedValue.text=nil } else { config.wrappedValue.cq=nil }
-                        } label:{ Image(systemName:"arrow.counterclockwise") }
-                        .buttonStyle(.borderless).help(L("Suggested"))
-                    }
-                }
-            }.lineLimit(1).controlSize(large ? .regular : .small)
-            if abr && plan.estimate(config.wrappedValue.rate(plan)) == nil {
-                Text(L("Enter a positive rate below the source video rate. Re-encoding may increase size and reduce quality."))
-                    .font(.caption).foregroundStyle(.orange)
+                Button {
+                    if abr { config.wrappedValue.text=nil } else { config.wrappedValue.cq=nil }
+                } label:{ Image(systemName:"arrow.counterclockwise") }
+                .buttonStyle(.borderless).help(L("Suggested"))
             }
         }
-        .padding(.horizontal,14).padding(.vertical,large ? 13 : 8)
-        .background(Color.blue.opacity(0.035))
+        return VStack(spacing:0) {
+            VStack(spacing:6) {
+                HStack(spacing:large ? 22 : 15) {
+                    field(L("FPS limit"),large:large) {
+                        WorkshopPicker(title:L("FPS limit"),selection:config.cap,choices:limits)
+                    }
+                    field(L("Quality preset"),large:large) {
+                        WorkshopPicker(title:L("Quality preset"),selection:preset,choices:presets)
+                    }
+                    if abr || !expanded { rateControl }
+                }.lineLimit(1).controlSize(large ? .regular : .small)
+                .frame(height:large ? 46 : 22)
+                if abr && plan.estimate(config.wrappedValue.rate(plan)) == nil {
+                    Text(L("Enter a positive rate below the source video rate. Re-encoding may increase size and reduce quality."))
+                        .font(.caption).foregroundStyle(.orange)
+                }
+            }
+            .padding(.horizontal,14).padding(.vertical,large ? 13 : 8)
+            .background(Color.blue.opacity(0.035))
+            if expanded {
+                if abr { estimate(group,plan:plan,compact:false) }
+                else {
+                    rateControl.padding(.horizontal,16).frame(height:68)
+                        .background(Color.blue.opacity(0.09))
+                }
+            }
+        }
     }
 
     @ViewBuilder private func mergedSettings() -> some View {
@@ -284,7 +295,6 @@ struct Export:View {
                     Text(MediaTime.label(p.seconds) ?? "—")
                 }.font(.caption).foregroundStyle(.secondary).padding(.horizontal,14).padding(.top,8)
                 parameters(urls,p,large:false)
-                estimate(urls,plan:p,compact:false)
             }.background(.background,in:RoundedRectangle(cornerRadius:12)).clipShape(RoundedRectangle(cornerRadius:12))
         }
     }
@@ -317,7 +327,8 @@ struct Export:View {
                         let fps = String(format:"%.2f fps",clip.fps)
                         let rate = clip.videoRate > 0 ? String(format:"%.2f Mbps",clip.videoRate/1e6) : "—"
                         let format = single ? clip.videoCodec.map(Clip.codec) ?? "" : rate
-                        Text([resolution,fps,clip.hdr ? "HDR":"SDR",format].joined(separator:"  ·  "))
+                        let size = merged || !abr ? clip.sourceStamp.map { bytes($0.size) } : nil
+                        Text(([resolution,fps,clip.hdr ? "HDR":"SDR",format] + [size].compactMap { $0 }).joined(separator:"  ·  "))
                             .font(single ? .callout : .caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                         if single, case .success(let p) = current {
                             HStack(spacing:22) {
@@ -329,10 +340,8 @@ struct Export:View {
                     }
                 }
                 .frame(minWidth:0,maxWidth:.infinity,alignment:.leading).clipped()
-                if !single, case .success(let p) = current {
+                if abr, !single, case .success(let p) = current {
                     estimate([url],plan:p,compact:true).frame(width:compactHeight ? 268 : 288).layoutPriority(1)
-                } else if merged, let n = clip?.sourceStamp?.size {
-                    Text(bytes(n)).font(.callout.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
                 }
                 Button { remove(url) } label:{ Image(systemName:"xmark.circle.fill").font(.title3) }
                     .buttonStyle(.borderless).foregroundStyle(.secondary).disabled(locked)
@@ -347,7 +356,6 @@ struct Export:View {
                     Text(error.localizedDescription).font(.caption).foregroundStyle(.orange).padding(8)
                 case .success(let p):
                     parameters([url],p,large:single).disabled(locked)
-                    if single { estimate([url],plan:p,compact:false) }
                 }
             }
         }

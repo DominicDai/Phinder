@@ -51,11 +51,6 @@ struct Phinder: App {
     }
 }
 
-enum BrowserFocus: Hashable {
-    case files(ObjectIdentifier)
-    case search
-}
-
 private struct NewBrowserCommand: Commands {
     @Environment(\.openWindow) private var open
     var body:some Commands {
@@ -72,8 +67,10 @@ struct Desktop:View {
 
     @FocusState private var focus: BrowserFocus?
     @State private var searchOpen = false
+    @State private var requestSearchFocus = false
     private var editing: Bool { w.renameURL != nil || focus == .search || !prompt.isEmpty }
     private func focusFiles() {
+        requestSearchFocus = false
         focus = .files(ObjectIdentifier(w.pane))
         if w.pane.query.isEmpty { searchOpen = false }
     }
@@ -245,11 +242,11 @@ struct Desktop:View {
             if !w.reviewing {
                 Button(L("Search"), systemImage:"magnifyingglass") {
                     searchOpen = true
-                    focus = .search
+                    requestSearchFocus = true
                 }.keyboardShortcut("f").help(L("Search This Folder (⌘F)"))
                 if searchOpen {
                     FolderSearch(text:Binding(get:{w.pane.query},set:{w.pane.query=$0}),
-                                 focus:$focus, submit:focusFiles, cancel:closeSearch)
+                                 focus:$focus, requested:$requestSearchFocus, submit:focusFiles, cancel:closeSearch)
                         .frame(width:180).id(ObjectIdentifier(w.pane)).focused($focus,equals:.search)
                 }
             }

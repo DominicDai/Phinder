@@ -277,7 +277,6 @@
 "Estimated output" = "预计成片";
 "About %@ larger" = "约增加 %@";
 "About %@ smaller" = "约减少 %@";
-"Size after encoding" = "完成后显示大小";
 "Quality preset" = "质量档位";
 "Audio bitrate" = "音频码率";
 "Output FPS" = "输出帧率";
