@@ -16,7 +16,7 @@ Phinder 是一款 macOS 文件管理器，适合在多个文件夹之间整理�
 | Intel 处理器 | [下载 Intel DMG](https://github.com/DominicDai/Phinder/releases/download/v0.4.9/Phinder-0.4.9-Intel-x86_64.dmg) | [下载 x86_64 ZIP](https://github.com/DominicDai/Phinder/releases/download/v0.4.9/Phinder-0.4.9-Intel-x86_64.zip) |
 
 > **安装前请注意**
-> 应用仅使用临时签名，未经 Apple 公证，macOS 可能阻止打开。Intel 版本已通过 Rosetta 测试，尚未在 Intel Mac 上验证。请先用素材副本试用，重要原件保留独立备份。
+> 应用仅使用临时签名，未经 Apple 公证，macOS 可能阻止打开。已有 Intel Mac 真机成功运行反馈，具体构建和硬件编码能力尚未核实。请先用素材副本试用，重要原件保留独立备份。
 
 1. 如果正在升级，先等文件和视频任务结束，退出 Phinder，备份旧版应用。
 2. 双击 DMG，将 Phinder.app 拖到窗口中的 Applications（应用程序）快捷方式。使用 ZIP 时，解压后将应用拖到「应用程序」。升级时在原位置选择「替换」。
@@ -86,10 +86,24 @@ Phinder 是一款 macOS 文件管理器，适合在多个文件夹之间整理�
 
 Phinder is a native macOS file manager for organizing photos and videos across up to six panes. It requires macOS 15 or later. [Download the latest release](https://github.com/DominicDai/Phinder/releases/latest). Choose AppleSilicon-arm64 for M-series Macs or Intel-x86_64 for Intel Macs. Open the DMG, drag Phinder to Applications, then eject the disk image. Right-click a supported volume in the sidebar to eject it. Use Get Info on a photo or video to inspect available camera, codec and audio metadata.
 
-The app is ad hoc signed and has not been notarized by Apple. macOS may block it. The Intel build has been tested under Rosetta only. Work on copies and keep backups. Press ⌘2 for two panes, ⌘O to open a folder, Space for Quick Look, and ⌥⌘V for the video workshop. Replacing a video cannot be undone with ⌘Z.
+The app is ad hoc signed and has not been notarized by Apple. macOS may block it. An Intel Mac user reported a successful launch. The exact build and hardware encoding support remain unverified. Work on copies and keep backups. Press ⌘2 for two panes, ⌘O to open a folder, Space for Quick Look, and ⌥⌘V for the video workshop. Replacing a video cannot be undone with ⌘Z.
+
+## 本地构建与测试
+
+在装有 Swift 6.2 和 macOS SDK 的 Mac 上运行以下命令。应用构建无需外部包。DMG 打包另需 Python 3 和 pip，首次缺少依赖时安装 ds-store 1.3.1 和 mac-alias 2.2.2 到 .build/installer/lib，仅用于写入和复查镜像布局。构建生成本地临时签名的 Universal 2 应用，打包时分别生成 Apple Silicon 和 Intel 的 DMG 与 ZIP。
+
+```sh
+bash Scripts/build.sh
+open .build/Phinder.app
+bash Scripts/test.sh
+bash Scripts/package.sh
+bash Scripts/verify-app.sh .build/Phinder.app
+```
+
+测试使用临时文件，需要废纸篓和系统视频编码器访问权限。打包会临时挂载和推出镜像。运行 `bash Scripts/benchmark.sh` 可测量一万个临时空文件的扫描、排序、搜索、选片和内存开销，不能代替真实素材的解码与滚动测试。
 
 ## 反馈与项目资料
 
 [提交问题](https://github.com/DominicDai/Phinder/issues/new)时，请附上「关于 Phinder」中的版本、Mac 芯片、macOS 版本和复现步骤。请先遮挡截图中的私人路径和素材。
 
-[产品手册与开发计划](docs/PRODUCT.md) · [构建与测试](docs/PRODUCT.md#本地构建与测试) · [MIT 许可](LICENSE) · [应用图标授权说明](Assets/README.md)
+[版本记录](docs/PRODUCT.md) · [需求与验收](docs/BACKLOG.md) · [构建与测试](#本地构建与测试) · [MIT 许可](LICENSE) · [应用图标授权说明](Assets/README.md)
