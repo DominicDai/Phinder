@@ -2,7 +2,7 @@
 
 Phinder 是一款 macOS 文件管理器，适合在多个文件夹之间整理照片和视频。你可以把源目录和归档目录并排打开，查看照片细节，按拍摄时间给视频改名，或在压缩前后对比画面。直接打开已有文件夹即可，无需导入图库。
 
-源码当前版本 0.5.0 · 构建 34（开发中，正式下载为 0.4.11） · 需要 macOS 15 或更高版本 · 支持简体中文和英文
+源码当前版本 0.5.0 · 构建 35（开发中，正式下载为 0.4.11） · 需要 macOS 15 或更高版本 · 支持简体中文和英文
 
 [产品官网与界面预览](https://dominicdai.github.io/Phinder/) · [版本说明与校验值](https://github.com/DominicDai/Phinder/releases/tag/v0.4.11) · [反馈问题](https://github.com/DominicDai/Phinder/issues) · [English quick start](#english-quick-start)
 

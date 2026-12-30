@@ -114,15 +114,16 @@ struct PaneColumns<Panel: View>: View {
             }
             .clipped()
             .background(ZoomObserver { heldSize = $0 })
-            .frame(minWidth:PaneSizing.reserved(columns)-1,
-                   minHeight:count == 1 ? PaneSizing.height : 2 * PaneSizing.height + 1)
+            .frame(minWidth:PaneSizing.reserved(columns) - (count == 1 ? 1 : 0),
+                   minHeight:count == 1 ? PaneSizing.height : 2 * PaneSizing.height + 2)
     }
 
     @ViewBuilder private var panes: some View {
         if count == 1 {
             panel(0)
         } else {
-            split
+            // A new arrangement needs fresh divider positions.
+            split.id(count)
         }
     }
 
@@ -139,6 +140,10 @@ struct PaneColumns<Panel: View>: View {
                            maxWidth: .infinity)
                 }
             }
+            // Native split views extend under adjacent window chrome when flush
+            // with the safe area. Separate only those edges by one point.
+            .padding(.leading, area.safeAreaInsets.leading > 0 ? 1 : 0)
+            .padding(.top, area.safeAreaInsets.top > 0 ? 1 : 0)
             .frame(width: area.size.width, height: area.size.height)
         }
         .frame(minWidth: PaneSizing.reserved(columns) - 1)
