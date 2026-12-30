@@ -105,7 +105,28 @@ struct PaneColumns<Panel: View>: View {
     @ViewBuilder let panel: (Int) -> Panel
     private var columns: Int { (count + 1) / 2 }
 
+    @State private var heldSize: CGSize?
+
     var body: some View {
+        Color(nsColor:.textBackgroundColor)
+            .overlay(alignment:.topLeading) {
+                panes.frame(width:heldSize?.width,height:heldSize?.height)
+            }
+            .clipped()
+            .background(ZoomObserver { heldSize = $0 })
+            .frame(minWidth:PaneSizing.reserved(columns)-1,
+                   minHeight:count == 1 ? PaneSizing.height : 2 * PaneSizing.height + 1)
+    }
+
+    @ViewBuilder private var panes: some View {
+        if count == 1 {
+            panel(0)
+        } else {
+            split
+        }
+    }
+
+    private var split: some View {
         GeometryReader { area in
             HSplitView {
                 ForEach(0..<columns, id: \.self) { col in
@@ -128,4 +149,26 @@ enum PaneSizing {
     static let width: CGFloat = 218
     static let height: CGFloat = 185
     static func reserved(_ columns: Int) -> CGFloat { CGFloat(columns) * (width + 1) }
+}
+
+// AppKit brackets the whole native zoom with live-resize callbacks.
+// Keep the existing view hierarchy (scroll position, focus and selection)
+// and give it the final bounds once, without delaying mouse-driven resizing.
+private struct ZoomObserver: NSViewRepresentable {
+    let update: (CGSize?) -> Void
+    final class Observer: NSView {
+        var update: ((CGSize?) -> Void)?
+        override func viewWillStartLiveResize() {
+            super.viewWillStartLiveResize()
+            if NSEvent.pressedMouseButtons == 0 && bounds.width > 0 && bounds.height > 0 {
+                update?(bounds.size)
+            }
+        }
+        override func viewDidEndLiveResize() {
+            super.viewDidEndLiveResize()
+            update?(nil)
+        }
+    }
+    func makeNSView(context:Context) -> Observer { Observer() }
+    func updateNSView(_ view:Observer, context:Context) { view.update = update }
 }

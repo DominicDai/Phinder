@@ -12,6 +12,48 @@ import AppKit
         }
         precondition(Files.cloudFolders(in:cloud).map(\.lastPathComponent) == ["Dropbox","OneDrive-Personal"])
         print("PASS native layout symbol and iCloud sidebar exclusion")
+        let album = root.appendingPathComponent("Review",isDirectory:true)
+        try fm.createDirectory(at:album,withIntermediateDirectories:true)
+        let review = Workspace()
+        let fixtures = ["a.jpg","b.mov","c.jpg"].map { album.appendingPathComponent($0) }
+        for url in fixtures { try Data("image".utf8).write(to:url) }
+        review.pane.open(album)
+        func settle() async throws {
+            while review.busy || review.pane.loading { try await Task.sleep(for:.milliseconds(5)) }
+        }
+        try await settle()
+        review.review()
+        let files = review.media.map { $0.url }
+        precondition(files.map { $0.lastPathComponent } == fixtures.map { $0.lastPathComponent })
+        review.pane.selected = Set(files)
+        let firstPreview = review.current!
+        review.trashPreview(firstPreview,stamp:try FileStamp(firstPreview.url))
+        try await settle()
+        precondition(review.current?.url == files[1] && review.media.count == 2)
+        review.step(1)
+        review.trashPreview(review.current!,stamp:try FileStamp(files[2]))
+        try await settle()
+        precondition(review.current?.url == files[1] && review.media.count == 1)
+        let movie = review.current!
+        let stale = try FileStamp(movie.url)
+        try Data("updated".utf8).write(to:movie.url,options:.atomic)
+        review.trashPreview(movie,stamp:stale)
+        try await settle()
+        precondition(!review.message.isEmpty && review.current == movie && review.changes.count == 2)
+        review.pane.refresh()
+        try await settle()
+        review.trashPreview(review.current!,stamp:try FileStamp(movie.url))
+        try await settle()
+        precondition(review.current == nil && review.media.isEmpty)
+        try Data("occupied".utf8).write(to:movie.url)
+        review.undo()
+        try await settle()
+        let occupant = try Data(contentsOf:movie.url)
+        precondition(occupant == Data("occupied".utf8) && review.changes.count == 3)
+        try fm.removeItem(at:movie.url)
+        for _ in files { review.undo(); try await settle() }
+        precondition(files.allSatisfy { fm.fileExists(atPath:$0.path) } && review.changes.isEmpty)
+        print("PASS review current only, next, previous, changed source, last, conflict and undo")
         let out = root.appendingPathComponent("out",isDirectory:true)
         try fm.createDirectory(at:out,withIntermediateDirectories:true)
         let link = root.appendingPathComponent("cloud")

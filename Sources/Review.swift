@@ -3,6 +3,7 @@ import AVKit
 struct Review:View {
     @Bindable var w:Workspace
     @State private var player = AVPlayer()
+    @State private var preview: (item: Item, stamp: FileStamp)?
     var body:some View {
         HSplitView {
             VStack {
@@ -16,6 +17,14 @@ struct Review:View {
                         Text("\(index + 1) / \(w.media.count)").monospacedDigit().foregroundStyle(.secondary)
                     }
                     Spacer()
+                    Button(L("Move to Trash"),systemImage:"trash",role:.destructive) {
+                        guard let preview, preview.item == w.current else { return }
+                        player.pause()
+                        w.trashPreview(preview.item,stamp:preview.stamp)
+                    }
+                    .keyboardShortcut(.delete,modifiers:.command)
+                    .disabled(w.busy || w.pane.loading || preview == nil || preview?.item != w.current)
+                    .help(L("Move to Trash (⌘Delete)\nUndo with ⌘Z."))
                     Button(L("Archive"),systemImage:"sidebar.right"){w.archive.toggle()}
                 }.controlSize(.regular).padding(.horizontal,18).padding(.vertical,12)
                 Group {
@@ -53,9 +62,14 @@ struct Review:View {
                 }.controlSize(.regular).padding(.horizontal,18).padding(.vertical,12).frame(minWidth:160,idealWidth:210)
             }
         }.task(id:w.current){
+            preview = nil
             player.pause()
             let video = w.current.flatMap { $0.video ? AVPlayerItem(url:$0.url) : nil }
             player.replaceCurrentItem(with:video)
+            guard let item = w.current else { return }
+            let stamp = await Task.detached(priority:.userInitiated) { try? FileStamp(item.url) }.value
+            guard !Task.isCancelled, w.current == item, let stamp, stamp.size == item.size else { return }
+            preview = (item, stamp)
         }.onDisappear{player.pause()}
     }
 }

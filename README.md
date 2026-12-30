@@ -2,9 +2,9 @@
 
 Phinder 是一款 macOS 文件管理器，适合在多个文件夹之间整理照片和视频。你可以把源目录和归档目录并排打开，查看照片细节，按拍摄时间给视频改名，或在压缩前后对比画面。直接打开已有文件夹即可，无需导入图库。
 
-当前版本 0.4.9 · 构建 31 · 需要 macOS 15 或更高版本 · 支持简体中文和英文
+源码当前版本 0.4.11 · 构建 33 · 需要 macOS 15 或更高版本 · 支持简体中文和英文
 
-[产品官网与界面预览](https://dominicdai.github.io/Phinder/) · [版本说明与校验值](https://github.com/DominicDai/Phinder/releases/tag/v0.4.9) · [反馈问题](https://github.com/DominicDai/Phinder/issues) · [English quick start](#english-quick-start)
+[产品官网与界面预览](https://dominicdai.github.io/Phinder/) · [版本说明与校验值](https://github.com/DominicDai/Phinder/releases/tag/v0.4.11) · [反馈问题](https://github.com/DominicDai/Phinder/issues) · [English quick start](#english-quick-start)
 
 ## 下载安装
 
@@ -12,8 +12,8 @@ Phinder 是一款 macOS 文件管理器，适合在多个文件夹之间整理�
 
 | 你的 Mac | DMG 安装包 | ZIP 压缩包 |
 | --- | --- | --- |
-| Apple 芯片（M 系列） | [下载 Apple Silicon DMG](https://github.com/DominicDai/Phinder/releases/download/v0.4.9/Phinder-0.4.9-AppleSilicon-arm64.dmg) | [下载 arm64 ZIP](https://github.com/DominicDai/Phinder/releases/download/v0.4.9/Phinder-0.4.9-AppleSilicon-arm64.zip) |
-| Intel 处理器 | [下载 Intel DMG](https://github.com/DominicDai/Phinder/releases/download/v0.4.9/Phinder-0.4.9-Intel-x86_64.dmg) | [下载 x86_64 ZIP](https://github.com/DominicDai/Phinder/releases/download/v0.4.9/Phinder-0.4.9-Intel-x86_64.zip) |
+| Apple 芯片（M 系列） | [下载 Apple Silicon DMG](https://github.com/DominicDai/Phinder/releases/download/v0.4.11/Phinder-0.4.11-AppleSilicon-arm64.dmg) | [下载 arm64 ZIP](https://github.com/DominicDai/Phinder/releases/download/v0.4.11/Phinder-0.4.11-AppleSilicon-arm64.zip) |
+| Intel 处理器 | [下载 Intel DMG](https://github.com/DominicDai/Phinder/releases/download/v0.4.11/Phinder-0.4.11-Intel-x86_64.dmg) | [下载 x86_64 ZIP](https://github.com/DominicDai/Phinder/releases/download/v0.4.11/Phinder-0.4.11-Intel-x86_64.zip) |
 
 > **安装前请注意**
 > 应用仅使用临时签名，未经 Apple 公证，macOS 可能阻止打开。已有 Intel Mac 真机成功运行反馈，具体构建和硬件编码能力尚未核实。请先用素材副本试用，重要原件保留独立备份。
@@ -35,6 +35,8 @@ Phinder 是一款 macOS 文件管理器，适合在多个文件夹之间整理�
 在侧栏的磁盘列表中，右键已挂载的 DMG 或系统标记为可推出的本地移动卷，选择「推出」。如提示正在使用，请先关闭相关文件再试。
 
 ### 选照片、预览视频
+
+0.4.11 在「归档」旁新增「移入废纸篓」。点击或按 ⌘Delete 仅移走当前预览项，按 ⌘Z 撤销。
 
 - 选中文件按空格快速查看，再按空格关闭。点击工具栏的「选片」，用左右方向键切换照片。
 - 双击照片或点「100%」检查原始像素，拖动画面查看局部。

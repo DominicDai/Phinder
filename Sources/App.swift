@@ -235,8 +235,10 @@ struct Desktop:View {
                 .help(L("Compress or Merge Videos\nChoose quality and compress individually or reorder and merge."))
             Button(L("Rename by Capture Time"),systemImage:"calendar.badge.clock"){w.stamp()}.disabled(!hasVideo)
                 .help(L("Rename by Capture Time\nRename selected videos using capture time or file creation time if unavailable."))
-            Button(L("Move to Trash"),systemImage:"trash"){w.perform(.trash)}.disabled(editing || w.pick.isEmpty || w.busy).keyboardShortcut(.delete)
-                .help(L("Move to Trash (⌘Delete)\nUndo with ⌘Z."))
+            if !w.reviewing {
+                Button(L("Move to Trash"),systemImage:"trash"){w.perform(.trash)}.disabled(editing || w.pick.isEmpty || w.busy).keyboardShortcut(.delete)
+                    .help(L("Move to Trash (⌘Delete)\nUndo with ⌘Z."))
+            }
             Button(L("Undo"),systemImage:"arrow.uturn.backward"){ w.undo() }.disabled(editing || w.changes.isEmpty).keyboardShortcut("z")
                 .help(L("Undo (⌘Z)\nUndo the last reversible file operation in this window."))
             if w.busy { ProgressView().controlSize(.small) }

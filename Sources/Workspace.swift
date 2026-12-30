@@ -241,6 +241,12 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
         return panel.runModal() == .OK ? panel.url : nil
     }
     func preview() { quick = quick == nil ? pick.first?.url : nil }
+    func trashPreview(_ item: Item, stamp: FileStamp) {
+        guard reviewing, !busy, !pane.loading, current == item, !item.folder,
+              item.photo || item.video else { return }
+        perform(.trash, [item.url], verified:[item.url:stamp])
+    }
+
     func review() {
         if let item = current ?? media.first {
             pane.selected = [item.url]; reviewing = true; archive = false
@@ -321,6 +327,9 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
                     p.selected = [remaining[min(index,remaining.count-1)].url]
                 }
             }
+            // Don't let a second review operation pick a removed neighbour
+            // while the cross-window refresh notification is in flight.
+            if reviewing, case .trash = action, !result.0.isEmpty { p.refresh() }
             message = result.1.joined(separator:"\n")
             finish(result.0)
         }
