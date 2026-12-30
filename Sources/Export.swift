@@ -209,9 +209,13 @@ struct Export:View {
         .labelsHidden().pickerStyle(.segmented).lineLimit(1)
     }
 
-    private func estimate(_ group:[URL], plan:VideoPlan, compact:Bool) -> some View {
+    private func originalSize(_ group:[URL]) -> Int {
         let sizes = group.compactMap { clips[$0]?.sourceStamp?.size }
-        let total = sizes.count == group.count ? sizes.reduce(0,+) : 0
+        return sizes.count == group.count ? sizes.reduce(0,+) : 0
+    }
+
+    private func estimate(_ group:[URL], plan:VideoPlan, compact:Bool) -> some View {
+        let total = originalSize(group)
         return WorkshopEstimate(original:total,estimated:plan.estimate(settings(group).wrappedValue.rate(plan)),
                                 compact:compact)
     }
@@ -235,7 +239,6 @@ struct Export:View {
             config.wrappedValue.cq = nil
             if abr { config.wrappedValue.text = nil }
         })
-        let expanded = large || merged
         let rateControl = field(abr ? L("Target") : "CQ",large:large) {
             HStack(spacing:6) {
                 if abr {
@@ -258,11 +261,11 @@ struct Export:View {
                 HStack(spacing:large ? 22 : 15) {
                     field(L("FPS limit"),large:large) {
                         WorkshopPicker(title:L("FPS limit"),selection:config.cap,choices:limits)
-                    }
+                    }.frame(width:merged ? 204 : nil)
                     field(L("Quality preset"),large:large) {
                         WorkshopPicker(title:L("Quality preset"),selection:preset,choices:presets)
-                    }
-                    if abr || !expanded { rateControl }
+                    }.frame(width:merged ? 204 : nil)
+                    if abr || !large { rateControl }
                 }.lineLimit(1).controlSize(large ? .regular : .small)
                 .frame(height:large ? 46 : 22)
                 if abr && plan.estimate(config.wrappedValue.rate(plan)) == nil {
@@ -271,8 +274,8 @@ struct Export:View {
                 }
             }
             .padding(.horizontal,14).padding(.vertical,large ? 13 : 8)
-            .background(Color.blue.opacity(0.035))
-            if expanded {
+            .background(merged ? Color.clear : Color.blue.opacity(0.035))
+            if large {
                 if abr { estimate(group,plan:plan,compact:false) }
                 else {
                     rateControl.padding(.horizontal,16).frame(height:68)
@@ -287,15 +290,35 @@ struct Export:View {
         case .failure(let error):
             Text(error.localizedDescription).foregroundStyle(.orange)
         case .success(let p):
+            let total = originalSize(urls)
             VStack(spacing:0) {
-                HStack {
-                    Text(String(format:"%.2f Mbps   ·   %.2f FPS",p.sourceMbps,p.fps))
-                    Text(p.audioBps > 0 ? LF("Audio %.0f kbps",p.audioBps/1000) : L("No audio"))
-                    Spacer()
+                HStack(spacing:8) {
+                    Image(systemName:"clock")
                     Text(MediaTime.label(p.seconds) ?? "—")
-                }.font(.caption).foregroundStyle(.secondary).padding(.horizontal,14).padding(.top,8)
-                parameters(urls,p,large:false)
-            }.background(.background,in:RoundedRectangle(cornerRadius:12)).clipShape(RoundedRectangle(cornerRadius:12))
+                    Text("·")
+                    Text(String(format:"%.2f Mbps   ·   %.2f FPS",p.sourceMbps,p.fps))
+                    Text("·")
+                    Text(p.audioBps > 0 ? LF("Audio %.0f kbps",p.audioBps/1000) : L("No audio"))
+                    Spacer(minLength:4)
+                    if total > 0 {
+                        Text(L("Original size") + " " + bytes(total))
+                        if abr, let n = p.estimate(settings(urls).wrappedValue.rate(p)),
+                           let percent = WorkshopEstimate.savings(original:total,estimated:n) {
+                            Image(systemName:"arrow.right")
+                            Text(bytes(n))
+                            Text(LF(percent < 0 ? "Est. increase %.1f%%" : "Est. savings %.1f%%",abs(percent)))
+                                .fontWeight(.semibold).foregroundStyle(percent < 0 ? Color.orange : Color.blue)
+                                .help(L("Estimated from duration and audio + video rates. Invalid items are skipped."))
+                        }
+                    }
+                }
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
+                .frame(height:32).padding(.horizontal,14)
+                Divider().padding(.horizontal,14)
+                parameters(urls,p,large:false).padding(.vertical,3)
+            }
+            .background(.quaternary.opacity(0.5),in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(.quaternary))
         }
     }
 
