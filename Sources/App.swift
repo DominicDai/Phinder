@@ -4,6 +4,9 @@ import AVKit
 
 @main struct Launcher {
     @MainActor static func main() {
+        #if SEARCH_TOOLBAR_CHECK
+        DispatchQueue.global().asyncAfter(deadline:.now() + 20) { exit(2) }
+        #endif
         Language.select(Language.current)
         Phinder.main()
     }
@@ -68,7 +71,11 @@ struct Desktop:View {
     @FocusState private var focus: BrowserFocus?
     @State private var searchOpen = false
     @State private var requestSearchFocus = false
-    private var editing: Bool { w.renameURL != nil || focus == .search || !prompt.isEmpty }
+    private var editing: Bool {
+        // A native toolbar editor can own the keyboard while SwiftUI reports no focus.
+        let searching = searchOpen && (requestSearchFocus || focus == nil || focus == .search)
+        return w.renameURL != nil || searching || !prompt.isEmpty
+    }
     private func focusFiles() {
         requestSearchFocus = false
         focus = .files(ObjectIdentifier(w.pane))
@@ -150,6 +157,9 @@ struct Desktop:View {
             sessionID = saved?.id ?? requested ?? UUID()
             w.panes.prefix(w.count).forEach { $0.loadIfNeeded() }
             focusFiles()
+            #if SEARCH_TOOLBAR_CHECK
+            Task { await ToolbarSearchChecks.run(query:{ w.pane.query }, editing:{ editing }, open:{ searchOpen }) }
+            #endif
         }
         .onChange(of:w.layout) { _,layout in
             if let sessionID { BrowserSession.shared.update(sessionID,layout) }

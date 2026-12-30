@@ -40,10 +40,9 @@ struct FolderSearch: NSViewRepresentable {
     func updateNSView(_ field: Field, context: Context) {
         context.coordinator.owner = self
         if field.stringValue != text { field.stringValue = text }
+        // Toolbar updates can still report file focus after AppKit installed the editor.
+        // Leave resignation to explicit navigation and the window's responder chain.
         if requested { field.requestEditing() }
-        else if focus.wrappedValue != .search, field.currentEditor() != nil {
-            field.window?.makeFirstResponder(nil)
-        }
     }
     final class Coordinator: NSObject, NSSearchFieldDelegate {
         var owner: FolderSearch
