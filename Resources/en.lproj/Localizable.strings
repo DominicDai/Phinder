@@ -197,7 +197,7 @@
 "Target" = "Target";
 "Suggested" = "Suggested";
 "Allow software encoding if hardware is unavailable (slower)" = "Allow software encoding if hardware is unavailable (slower)";
-"Single pass · Estimated from duration and audio + video rates. Invalid items are skipped." = "Single pass · Estimated from duration and audio + video rates. Invalid items are skipped.";
+"Estimated from duration and audio + video rates. Invalid items are skipped." = "Estimated from duration and audio + video rates. Invalid items are skipped.";
 "Single pass · Quality varies by preset. File size depends on scene complexity." = "Single pass · Quality varies by preset. File size depends on scene complexity.";
 "%d ready of %d" = "%d ready of %d";
 "Single pass · Higher CQ favors detail and generally produces larger files." = "Single pass · Higher CQ favors detail and generally produces larger files.";
@@ -260,3 +260,7 @@
 "Some tracks or frame timings may change. Save As only." = "Some tracks or frame timings may change. Save As only.";
 "Additional tracks or subtitles may be lost. Save As only." = "Additional tracks or subtitles may be lost. Save As only.";
 "Possible variable frame rate. Save As only." = "Possible variable frame rate. Save As only.";
+"Single pass" = "Single pass";
+"ABR · Multi-pass unavailable, used single pass" = "ABR · Multi-pass unavailable, used single pass";
+"ABR · %d passes" = "ABR · %d passes";
+"ABR · Multi-pass if available" = "ABR · Multi-pass if available";

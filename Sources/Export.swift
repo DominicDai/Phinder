@@ -72,7 +72,8 @@ struct Export:View {
         } else {
             container = "MP4 / MOV"
         }
-        let mode = abr ? L("ABR · Single pass") : L("CQ · Single pass")
+        let automatic = EncodingPasses.wantsMultiple(abr: abr, quality: settings(inputs).wrappedValue.preset)
+        let mode = automatic ? L("ABR · Multi-pass if available") : abr ? L("ABR · Single pass") : L("CQ · Single pass")
         let note = inputs.contains { clips[$0]?.hdr == true }
             ? L("HDR requires Save As and may lose dynamic metadata.")
             : merged ? L("First clip determines container.") : abr ? L("Size is estimated.") : L("Higher CQ retains more detail.")
@@ -255,7 +256,7 @@ struct Export:View {
                 .font(.caption).foregroundStyle(.secondary)
                 .frame(maxWidth:.infinity,alignment:.leading)
                 .help(merged ? L("Drag to reorder. Review each output before confirming. HDR requires Save As and may lose dynamic metadata.") :
-                    abr ? L("Single pass · Estimated from duration and audio + video rates. Invalid items are skipped.") : L("Single pass · Higher CQ favors detail and generally produces larger files."))
+                    abr ? L("Estimated from duration and audio + video rates. Invalid items are skipped.") : L("Single pass · Higher CQ favors detail and generally produces larger files."))
         }.padding(.horizontal,18).padding(.vertical,14)
         .task(id:urls) {
             for url in urls where clips[url] == nil && failures[url] == nil {
@@ -330,6 +331,7 @@ struct OutputPreview:View {
                 Image(systemName:"checkmark.circle.fill").foregroundStyle(.green).font(.title2)
                 Text(L("Encoded preview")).font(.headline)
                 Spacer()
+                Text(r.passes.label).font(.caption).foregroundStyle(.secondary)
                 Text("HEVC   ·   \(Int(r.size.width)) × \(Int(r.size.height))   ·   \(r.hdr ? "HDR":"SDR")")
                     .foregroundStyle(.secondary).monospacedDigit()
             }

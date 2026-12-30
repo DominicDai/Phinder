@@ -57,7 +57,24 @@ struct SavedOutput {
     var unchanged: Bool { (try? FileStamp(url)) == stamp }
 }
 
+enum EncodingPasses: Equatable {
+    case single, fallback, requested(Int)
+
+    static func wantsMultiple(abr: Bool, quality: Int) -> Bool {
+        abr && (1...2).contains(quality)
+    }
+
+    var label: String {
+        switch self {
+        case .single: return L("Single pass")
+        case .fallback: return L("ABR · Multi-pass unavailable, used single pass")
+        case .requested(let count): return count == 1 ? L("ABR · Single pass") : LF("ABR · %d passes", count)
+        }
+    }
+}
+
 struct Render {
+    var passes: EncodingPasses = .single
     let sources:[URL]
     let output:URL
     var suggestedFilename:String {
@@ -167,7 +184,7 @@ enum Encoder {
         source.pathExtension.lowercased() == "mp4" ? "mp4" : "mov"
     }
 
-    static func run(_ urls:[URL],quality:Int,cap:Int = 0,cq:Double? = nil,mbps:Double? = nil,allowSoftware:Bool = false,expected:[FileStamp]? = nil,progress:@escaping @Sendable (Double)->Void) async throws -> Render {
+    static func run(_ urls:[URL],quality:Int,cap:Int = 0,cq:Double? = nil,mbps:Double? = nil,allowSoftware:Bool = false,allowMultiPass:Bool = true,expected:[FileStamp]? = nil,progress:@escaping @Sendable (Double)->Void) async throws -> Render {
         let inputs = try urls.map(FileStamp.init)
         if let expected, inputs != expected { throw Problem(L("Source changed. Remove it and add it again.")) }
         var clips = [Clip]()
@@ -237,6 +254,12 @@ enum Encoder {
         }
         guard writer.canApply(outputSettings:settings,forMediaType:.video) else {throw Problem(L("This Mac does not support these HEVC settings."))}
         var streams:[(AVAssetReaderOutput,AVAssetWriterInput)] = [(vo,AVAssetWriterInput(mediaType:.video,outputSettings:settings))]
+        let videoInput = streams[0].1
+        let requested = EncodingPasses.wantsMultiple(abr: mbps != nil, quality: quality)
+        videoInput.performsMultiPassEncodingIfSupported = requested && allowMultiPass
+        // Keep AVFoundation's analysis files out of the user's media folder.
+        if requested && allowMultiPass { writer.directoryForTemporaryFiles = Files.fm.temporaryDirectory }
+        vo.supportsRandomAccess = requested
         let audio = clips.contains{$0.audio != nil}
         if audio, let track = clips.first(where:{ $0.audio != nil }), track.audioRate <= 256000 {
             let input = AVAssetWriterInput(mediaType:.audio,outputSettings:nil,sourceFormatHint:track.audioFormat)
@@ -251,7 +274,48 @@ enum Encoder {
         guard reader.startReading(),writer.startWriting() else {throw reader.error ?? writer.error ?? Problem(L("Cannot start the encoder."))}
         created = try? FileStamp(out)
         writer.startSession(atSourceTime:.zero)
+        let multi = requested && allowMultiPass && videoInput.canPerformMultiplePasses
+        var passes: EncodingPasses = requested ? .fallback : .single
         var last = -1
+        if multi {
+            // Let the writer choose the number of passes and the exact ranges to reread.
+            let events = AsyncStream<Void>.makeStream()
+            defer { events.continuation.finish() }
+            videoInput.respondToEachPassDescription(on: DispatchQueue(label:"Phinder.videoPass")) {
+                events.continuation.yield(())
+            }
+            var count = 0
+            for await _ in events.stream {
+                try Task.checkCancellation()
+                if let error = writer.error ?? reader.error { throw error }
+                guard let pass = videoInput.currentPassDescription else { break }
+                if count > 0 { vo.reset(forReadingTimeRanges: pass.sourceTimeRanges) }
+                count += 1
+                while true {
+                    try Task.checkCancellation()
+                    if let error = writer.error ?? reader.error { throw error }
+                    guard videoInput.isReadyForMoreMediaData else {
+                        try await Task.sleep(for:.milliseconds(3))
+                        continue
+                    }
+                    guard let sample = vo.copyNextSampleBuffer() else { break }
+                    guard videoInput.append(sample) else { throw writer.error ?? Problem(L("Encoding failed.")) }
+                    let ratio = sample.presentationTimeStamp.seconds / time.seconds
+                    if ratio.isFinite {
+                        // Each pass gets half the remaining video budget. Reserve 5% for audio and verification.
+                        let percent = Int((1 - (2 - min(1,max(0,ratio))) / pow(2.0,Double(count))) * 95)
+                        if percent > last { progress(Double(percent)/100); last = percent }
+                    }
+                }
+                videoInput.markCurrentPassAsFinished()
+            }
+            try Task.checkCancellation()
+            guard count > 0 else { throw writer.error ?? Problem(L("Encoding failed.")) }
+            passes = .requested(count)
+            vo.markConfigurationAsFinal()
+            videoInput.markAsFinished()
+            streams.removeFirst()
+        }
         while !streams.isEmpty {
             try Task.checkCancellation()
             if let error = writer.error ?? reader.error { throw error }
@@ -260,10 +324,15 @@ enum Encoder {
                 let (source,sink) = streams[i]
                 if !sink.isReadyForMoreMediaData {continue}
                 advanced = true
-                guard let sample = source.copyNextSampleBuffer() else {sink.markAsFinished();streams.remove(at:i);continue}
+                guard let sample = source.copyNextSampleBuffer() else {
+                    if source === vo && requested { vo.markConfigurationAsFinal() }
+                    sink.markAsFinished()
+                    streams.remove(at:i)
+                    continue
+                }
                 guard sink.append(sample) else {throw writer.error ?? Problem(L("Encoding failed."))}
                 let ratio = sample.presentationTimeStamp.seconds/time.seconds
-                let percent = ratio.isFinite ? Int(min(1,max(0,ratio))*100) : 0
+                let percent = ratio.isFinite ? Int((multi ? 95 : 0) + min(1,max(0,ratio)) * (multi ? 4 : 99)) : 0
                 if percent > last { progress(Double(percent)/100);last=percent }
             }
             if !advanced { try await Task.sleep(for:.milliseconds(3)) }
@@ -290,7 +359,7 @@ enum Encoder {
         guard try urls.map(FileStamp.init) == inputs else { throw Problem(L("Original changed and was preserved.")) }
         let stamp = try FileStamp(out)
         if let created, !created.sameFile(out) { throw Problem(L("Cannot verify file identity.")) }
-        let result = Render(sources:urls,output:out,hdr:first.hdr,registration:registration,outputStamp:stamp,inputs:inputs,saveOnly:clips.contains { $0.saveOnly },size:size)
+        let result = Render(passes:passes,sources:urls,output:out,hdr:first.hdr,registration:registration,outputStamp:stamp,inputs:inputs,saveOnly:clips.contains { $0.saveOnly },size:size)
         done = true
         progress(1)
         return result

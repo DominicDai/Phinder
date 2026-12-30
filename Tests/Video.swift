@@ -181,14 +181,39 @@ import SwiftUI
             _ = try await Encoder.run([url],quality:1,mbps:plan.sourceMbps){_ in}
             fatalError("source rate accepted")
         } catch is Problem {}
+        for q in 0...2 {
+            precondition(!EncodingPasses.wantsMultiple(abr:false, quality:q))
+            precondition(EncodingPasses.wantsMultiple(abr:true, quality:q) == (q != 0))
+        }
         let abr = try await Encoder.run([url],quality:1,cap:24,mbps:target,allowSoftware:fallback){_ in}
         defer { try? Files.fm.removeItem(at:abr.output) }
+        print("ABR result",abr.passes)
+        precondition(abr.passes != .single)
+        let small = try await Encoder.run([url],quality:0,mbps:target,allowSoftware:fallback){_ in}
+        defer { try? Files.fm.removeItem(at:small.output) }
+        precondition(small.passes == .single)
+        let baseline = try await Encoder.run([url],quality:1,cap:24,mbps:target,allowSoftware:fallback,allowMultiPass:false){_ in}
+        defer { try? Files.fm.removeItem(at:baseline.output) }
+        precondition(baseline.passes == .fallback)
+        let filesBefore = try Set(Files.fm.contentsOfDirectory(atPath:root.path))
+        do {
+            _ = try await Task {
+                try await Encoder.run([url],quality:2,mbps:target,allowSoftware:fallback) { progress in
+                    if progress > 0 { withUnsafeCurrentTask { $0?.cancel() } }
+                }
+            }.value
+            fatalError("Cancelled ABR export completed")
+        } catch is CancellationError {}
+        let filesAfter = try Set(Files.fm.contentsOfDirectory(atPath:root.path))
+        precondition(filesBefore == filesAfter, "Added \(filesAfter.subtracting(filesBefore)), missing \(filesBefore.subtracting(filesAfter))")
+        print("PASS ABR compact, forced single-pass fallback and cancellation cleanup")
         let reduced = try await Clip(abr.output)
         precondition(abs(reduced.fps-24)<0.1 && reduced.size == sourceClip.size && reduced.audio == nil)
         print("PASS ABR size estimate, rate guard and 24 FPS")
         let custom = try await Encoder.run([url],quality:1,cap:25,cq:0.64,allowSoftware:fallback){_ in}
         defer { try? Files.fm.removeItem(at:custom.output) }
         precondition(custom.output.lastPathComponent.hasSuffix(".phinder_pending.mov"))
+        precondition(custom.passes == .single)
         let cqClip = try await Clip(custom.output)
         precondition(abs(cqClip.fps-25)<0.1)
         try await checkComparison(url,custom.output)
@@ -236,6 +261,10 @@ import SwiftUI
             let doubleAudio = try await Clip(dual)
             precondition(doubleAudio.audioTracks.count == 2 && doubleAudio.saveOnly)
             print("PASS dual audio protection and AAC metadata")
+            let abrAudio = try await Encoder.run([movie],quality:2,mbps:target,allowSoftware:fallback){_ in}
+            defer { try? Files.fm.removeItem(at:abrAudio.output) }
+            let audioCheck = try await Clip(abrAudio.output)
+            precondition(abs(audioCheck.audioRate - min(before.audioRate,256000)) < 20000)
             let encoded = try await Encoder.run([movie],quality:1,allowSoftware:fallback){_ in}
             defer { try? Files.fm.removeItem(at:encoded.output) }
             let after = try await Clip(encoded.output)

@@ -197,7 +197,7 @@
 "Target" = "目标码率";
 "Suggested" = "恢复推荐值";
 "Allow software encoding if hardware is unavailable (slower)" = "硬件不可用时允许软件编码（较慢）";
-"Single pass · Estimated from duration and audio + video rates. Invalid items are skipped." = "单遍编码 · 根据时长和音视频码率估算大小，跳过不符合条件的项目。";
+"Estimated from duration and audio + video rates. Invalid items are skipped." = "根据时长和音视频码率估算大小，跳过不符合条件的项目。";
 "Single pass · Quality varies by preset. File size depends on scene complexity." = "单遍编码 · 档位控制质量，实际体积取决于画面复杂程度。";
 "%d ready of %d" = "可处理 %d 项，共 %d 项";
 "Single pass · Higher CQ favors detail and generally produces larger files." = "单遍编码 · CQ 越高，通常保留更多细节，文件也越大。";
@@ -260,3 +260,7 @@
 "Some tracks or frame timings may change. Save As only." = "部分轨道或帧时间可能变化，仅可另存。";
 "Additional tracks or subtitles may be lost. Save As only." = "可能丢失额外轨道或字幕，仅可另存。";
 "Possible variable frame rate. Save As only." = "可能使用可变帧率，仅可另存。";
+"Single pass" = "单遍编码";
+"ABR · Multi-pass unavailable, used single pass" = "ABR · 多遍不可用，已回退单遍";
+"ABR · %d passes" = "ABR · 实际编码 %d 遍";
+"ABR · Multi-pass if available" = "ABR · 支持时使用多遍";
