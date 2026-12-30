@@ -264,3 +264,9 @@
 "ABR · Multi-pass unavailable, used single pass" = "ABR · 多遍不可用，已回退单遍";
 "ABR · %d passes" = "ABR · 实际编码 %d 遍";
 "ABR · Multi-pass if available" = "ABR · 支持时使用多遍";
+"Pass %d" = "第 %d 遍";
+"Processing audio" = "处理音频";
+"Finalizing output" = "写入文件";
+"Verifying output" = "校验输出";
+"Retrying in single pass" = "正在重试单遍编码";
+"ABR · Single pass after retry" = "ABR · 多遍失败，单遍重试成功";

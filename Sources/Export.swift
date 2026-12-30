@@ -29,6 +29,7 @@ struct Export:View {
     @State private var result:Render?
     @State private var job:Task<Void,Never>?
     @State private var progress = 0.0
+    @State private var stage = ""
     @State private var pausedForError = false
     @State private var message = ""
     @State private var allowSoftware = false
@@ -183,6 +184,7 @@ struct Export:View {
                         Button(L("Encoded preview")) { queue.preview?.makeKeyAndOrderFront(nil) }.buttonStyle(.borderedProminent)
                     } else {
                         Text(LF("Encoding · %d remaining",pending.count))
+                        if !stage.isEmpty { Text(stage).font(.caption).monospacedDigit() }
                         EncodingProgress(value:$progress)
                         Button(L("Cancel Task")) { job?.cancel() }
                     }
@@ -284,13 +286,14 @@ struct Export:View {
         pausedForError = false
         message = ""
         guard let group=pending.first else { queue.active=false;return }
+        stage = ""
         progress=0
         job = Task {
             do {
                 let config = settings(group).wrappedValue
                 let target = abr ? config.rate(try plan(group)) : nil
                 let expected = group.compactMap { clips[$0]?.sourceStamp }
-                let rendered = try await Encoder.run(group,quality:config.preset,cap:config.cap,cq:config.value,mbps:target,allowSoftware:allowSoftware,expected:expected){value in Task { @MainActor in progress=value }}
+                let rendered = try await Encoder.run(group,quality:config.preset,cap:config.cap,cq:config.value,mbps:target,allowSoftware:allowSoftware,expected:expected,stage:{ text in Task { @MainActor in stage = text } }){value in Task { @MainActor in progress=value }}
                 result = rendered
                 queue.present(rendered) {
                     guard result?.output == rendered.output else { return }
@@ -306,7 +309,10 @@ struct Export:View {
                     message = L("Canceled. Originals unchanged.")
                 } else {
                     pausedForError = true
-                    message = error.localizedDescription
+                    let failure = error as NSError
+                    let detail = (failure.userInfo[NSUnderlyingErrorKey] as? NSError) ?? failure
+                    let code = error is Problem ? "" : " (\(detail.domain) \(detail.code))"
+                    message = [stage, error.localizedDescription + code].filter { !$0.isEmpty }.joined(separator:" · ")
                 }
             }
             job=nil

@@ -264,3 +264,9 @@
 "ABR · Multi-pass unavailable, used single pass" = "ABR · Multi-pass unavailable, used single pass";
 "ABR · %d passes" = "ABR · %d passes";
 "ABR · Multi-pass if available" = "ABR · Multi-pass if available";
+"Pass %d" = "Pass %d";
+"Processing audio" = "Processing audio";
+"Finalizing output" = "Finalizing output";
+"Verifying output" = "Verifying output";
+"Retrying in single pass" = "Retrying in single pass";
+"ABR · Single pass after retry" = "ABR · Single pass after retry";

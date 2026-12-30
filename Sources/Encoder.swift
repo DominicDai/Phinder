@@ -58,7 +58,7 @@ struct SavedOutput {
 }
 
 enum EncodingPasses: Equatable {
-    case single, fallback, requested(Int)
+    case single, fallback, retried, requested(Int)
 
     static func wantsMultiple(abr: Bool, quality: Int) -> Bool {
         abr && (1...2).contains(quality)
@@ -67,6 +67,7 @@ enum EncodingPasses: Equatable {
     var label: String {
         switch self {
         case .single: return L("Single pass")
+        case .retried: return L("ABR · Single pass after retry")
         case .fallback: return L("ABR · Multi-pass unavailable, used single pass")
         case .requested(let count): return count == 1 ? L("ABR · Single pass") : LF("ABR · %d passes", count)
         }
@@ -184,7 +185,35 @@ enum Encoder {
         source.pathExtension.lowercased() == "mp4" ? "mp4" : "mov"
     }
 
-    static func run(_ urls:[URL],quality:Int,cap:Int = 0,cq:Double? = nil,mbps:Double? = nil,allowSoftware:Bool = false,allowMultiPass:Bool = true,expected:[FileStamp]? = nil,progress:@escaping @Sendable (Double)->Void) async throws -> Render {
+    static func retrySinglePass(_ error:Error) -> Bool {
+        let outer = error as NSError
+        guard outer.domain == AVFoundationErrorDomain, outer.code == AVError.unknown.rawValue,
+              let cause = outer.userInfo[NSUnderlyingErrorKey] as? NSError else { return false }
+        return cause.domain == NSOSStatusErrorDomain && cause.code == -12135
+    }
+
+    static func run(_ urls:[URL],quality:Int,cap:Int = 0,cq:Double? = nil,mbps:Double? = nil,allowSoftware:Bool = false,allowMultiPass:Bool = true,expected:[FileStamp]? = nil,stage:@escaping @Sendable (String)->Void = { _ in },progress:@escaping @Sendable (Double)->Void) async throws -> Render {
+        try Task.checkCancellation()
+        let originals = try expected ?? urls.map(FileStamp.init)
+        var retryFrom: Int?
+        do {
+            return try await encode(urls,quality:quality,cap:cap,cq:cq,mbps:mbps,allowSoftware:allowSoftware,
+                                    allowMultiPass:allowMultiPass,expected:originals,stage:stage,
+                                    multiProgress:{ retryFrom = $0 },progress:progress)
+        } catch {
+            try Task.checkCancellation()
+            guard let completed = retryFrom, retrySinglePass(error) else { throw error }
+            // The failed writer has been torn down. Reopen only the same inputs
+            // and preserve the requested rate, frame cap and hardware policy.
+            let baseline = Double(completed)/100
+            return try await encode(urls,quality:quality,cap:cap,cq:cq,mbps:mbps,allowSoftware:allowSoftware,
+                                    allowMultiPass:false,expected:originals,stage:stage,retrying:true,multiProgress:{ _ in }) { value in
+                progress(baseline + (1-baseline)*value)
+            }
+        }
+    }
+
+    private static func encode(_ urls:[URL],quality:Int,cap:Int = 0,cq:Double? = nil,mbps:Double? = nil,allowSoftware:Bool = false,allowMultiPass:Bool = true,expected:[FileStamp]? = nil,stage:@escaping @Sendable (String)->Void = { _ in },retrying:Bool = false,multiProgress:(Int?)->Void,progress:@escaping @Sendable (Double)->Void) async throws -> Render {
         let inputs = try urls.map(FileStamp.init)
         if let expected, inputs != expected { throw Problem(L("Source changed. Remove it and add it again.")) }
         var clips = [Clip]()
@@ -275,7 +304,7 @@ enum Encoder {
         created = try? FileStamp(out)
         writer.startSession(atSourceTime:.zero)
         let multi = requested && allowMultiPass && videoInput.canPerformMultiplePasses
-        var passes: EncodingPasses = requested ? .fallback : .single
+        var passes: EncodingPasses = retrying ? .retried : requested ? .fallback : .single
         var last = -1
         if multi {
             // Let the writer choose the number of passes and the exact ranges to reread.
@@ -285,12 +314,14 @@ enum Encoder {
                 events.continuation.yield(())
             }
             var count = 0
+            multiProgress(0)
             for await _ in events.stream {
                 try Task.checkCancellation()
                 if let error = writer.error ?? reader.error { throw error }
                 guard let pass = videoInput.currentPassDescription else { break }
                 if count > 0 { vo.reset(forReadingTimeRanges: pass.sourceTimeRanges) }
                 count += 1
+                stage(LF("Pass %d", count))
                 while true {
                     try Task.checkCancellation()
                     if let error = writer.error ?? reader.error { throw error }
@@ -304,18 +335,20 @@ enum Encoder {
                     if ratio.isFinite {
                         // Each pass gets half the remaining video budget. Reserve 5% for audio and verification.
                         let percent = Int((1 - (2 - min(1,max(0,ratio))) / pow(2.0,Double(count))) * 95)
-                        if percent > last { progress(Double(percent)/100); last = percent }
+                        if percent > last { multiProgress(percent); progress(Double(percent)/100); last = percent }
                     }
                 }
                 videoInput.markCurrentPassAsFinished()
             }
             try Task.checkCancellation()
             guard count > 0 else { throw writer.error ?? Problem(L("Encoding failed.")) }
+            multiProgress(nil)
             passes = .requested(count)
             vo.markConfigurationAsFinal()
             videoInput.markAsFinished()
             streams.removeFirst()
-        }
+            if audio { stage(L("Processing audio")) }
+        } else { stage(retrying ? L("Retrying in single pass") : passes.label) }
         while !streams.isEmpty {
             try Task.checkCancellation()
             if let error = writer.error ?? reader.error { throw error }
@@ -338,8 +371,10 @@ enum Encoder {
             if !advanced { try await Task.sleep(for:.milliseconds(3)) }
         }
         guard reader.status == .completed else {throw reader.error ?? Problem(L("Reading did not finish."))}
+        stage(L("Finalizing output"))
         await writer.finishWriting()
         guard writer.status == .completed else {throw writer.error ?? Problem(L("Output failed."))}
+        stage(L("Verifying output"))
         let check = try await Clip(out)
         let invalid = Problem(L("Output verification failed. Originals were preserved."))
         guard check.size == size, check.hdr == first.hdr, check.videoCodec == kCMVideoCodecType_HEVC,

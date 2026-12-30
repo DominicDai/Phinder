@@ -185,6 +185,15 @@ import SwiftUI
             precondition(!EncodingPasses.wantsMultiple(abr:false, quality:q))
             precondition(EncodingPasses.wantsMultiple(abr:true, quality:q) == (q != 0))
         }
+        func failure(_ code:Int, domain:String = NSOSStatusErrorDomain) -> NSError {
+            NSError(domain:AVFoundationErrorDomain,code:AVError.unknown.rawValue,userInfo:[
+                NSUnderlyingErrorKey:NSError(domain:domain,code:code)
+            ])
+        }
+        precondition(Encoder.retrySinglePass(failure(-12135)))
+        precondition(!Encoder.retrySinglePass(failure(-12134)))
+        precondition(!Encoder.retrySinglePass(failure(-12135,domain:NSCocoaErrorDomain)))
+        precondition(!Encoder.retrySinglePass(CancellationError()))
         let abr = try await Encoder.run([url],quality:1,cap:24,mbps:target,allowSoftware:fallback){_ in}
         defer { try? Files.fm.removeItem(at:abr.output) }
         print("ABR result",abr.passes)
