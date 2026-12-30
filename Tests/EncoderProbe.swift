@@ -1,12 +1,12 @@
 import AVFoundation
 import VideoToolbox
 
-// Run separately from regression tests. A capability probe is not a throughput test.
+// Compile with swiftc -O so synthetic frame generation fits the timeout. Run separately from regression tests. A capability probe is not a throughput test.
 let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
 defer { try? FileManager.default.removeItem(at: root) }
 
-func probe(_ width: Int, _ height: Int, _ fps: Int, _ ten: Bool, _ rate: Int?) throws {
+func probe(_ width: Int, _ height: Int, _ fps: Int, _ ten: Bool, _ rate: Int?, requestMultiPass: Bool) throws {
     let url = root.appendingPathComponent(UUID().uuidString + ".mov")
     let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
     var properties: [String: Any] = [
@@ -22,11 +22,11 @@ func probe(_ width: Int, _ height: Int, _ fps: Int, _ ten: Bool, _ rate: Int?) t
     ]
     guard writer.canApply(outputSettings: settings, forMediaType: .video) else { print("unsupported"); return }
     let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
-    input.performsMultiPassEncodingIfSupported = rate != nil
+    input.performsMultiPassEncodingIfSupported = requestMultiPass
     writer.add(input)
     let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
     guard writer.startWriting() else { print("start failed",writer.error as Any); return }
-    let multi = rate != nil && input.canPerformMultiplePasses
+    let multi = requestMultiPass && input.canPerformMultiplePasses
     print("multipass:",multi,terminator:" ")
     guard CommandLine.arguments.contains("--sample"), width == 1920, fps == 30 else {
         writer.cancelWriting()
@@ -91,9 +91,9 @@ func probe(_ width: Int, _ height: Int, _ fps: Int, _ ten: Bool, _ rate: Int?) t
 for (w,h,ten) in [(1920,1080,false),(3840,2160,false),(3840,2160,true)] {
     for fps in [30,60] {
         let base = w == 1920 ? (fps == 30 ? 5 : 8) : (fps == 30 ? 16 : 25)
-        for rate in [nil,base * 1_000_000] {
-            print(w,h,fps,ten ? "Main10":"Main",rate == nil ? "CQ":"ABR",terminator:" ")
-            do { try probe(w,h,fps,ten,rate) } catch { print(error) }
+        for (label, rate, request) in [("CQ", nil, false), ("ABR-single", base * 1_000_000, false), ("ABR-auto", base * 1_000_000, true)] {
+            print(w,h,fps,ten ? "Main10":"Main",label,terminator:" ")
+            do { try probe(w,h,fps,ten,rate,requestMultiPass: request) } catch { print(error) }
         }
     }
 }
