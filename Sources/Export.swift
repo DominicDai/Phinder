@@ -328,14 +328,33 @@ struct Export:View {
     }
 }
 
+extension Render {
+    var canTrashMergedSources:Bool {
+        sources.count > 1 && !saveOnly && !hdr && Set(sources).count == sources.count
+    }
+
+    @MainActor func trashAfterSaving(_ saved:SavedOutput, in workspace:Workspace, completion:@escaping (String)->Void) {
+        guard saved.unchanged else {
+            completion(L("Saved video changed or is missing. Originals were preserved."))
+            return
+        }
+        guard canTrashMergedSources, unchanged(), !workspace.busy else {
+            completion(L("Originals were kept. Check the source files and current file operations."))
+            return
+        }
+        workspace.perform(.trash,sources,verified:Dictionary(uniqueKeysWithValues:zip(sources,inputs)),
+                          requiredOutput:(saved.url,saved.stamp),completion:completion)
+    }
+}
+
 struct OutputPreview:View {
     let w:Workspace
     let r:Render
     let finished:() -> Void
     private var merged:Bool { r.sources.count > 1 }
     @State private var message = ""
-    @State private var saved: SavedOutput?
-    @State private var confirm = false
+    @State private var savedWithWarning = false
+    private var cleanupTitle:String { LF("Save and delete %d original videos",r.sources.count) }
     @State private var original = AVPlayer()
     @State private var output = AVPlayer()
 
@@ -378,14 +397,17 @@ struct OutputPreview:View {
                     ProgressView().controlSize(.small)
                     Text(L("Saving video…"))
                     Spacer()
-                } else if saved != nil {
-                    Button(L("Keep Originals")){next()}.buttonStyle(.borderedProminent)
+                } else if savedWithWarning {
                     Spacer()
-                    Button(L("Choose Originals to Trash…")){confirm=true}.disabled(r.saveOnly || r.hdr || w.busy)
+                    Button(L("Done")){next()}.buttonStyle(.borderedProminent)
                 } else {
                     Button(L("Discard Output")){next()}
                     Spacer()
-                    if !merged {
+                    if merged {
+                        Button(cleanupTitle + "…",role:.destructive){save(r,trashOriginals:true)}
+                            .disabled(!r.canTrashMergedSources || w.busy)
+                            .help(L("After saving and verifying the merged video, move the listed originals to the Trash."))
+                    } else {
                         Button(L("Replace Original")){replace(r)}
                             .disabled(r.saveOnly || r.hdr || !["mov","mp4"].contains(r.sources[0].pathExtension.lowercased()) || r.bytes>=r.originalBytes)
                     }
@@ -403,22 +425,24 @@ struct OutputPreview:View {
                 original.pause(); output.pause()
             }
         }
-        .confirmationDialog(L("Move these originals to the Trash?"),isPresented:$confirm) {
-            Button(L("Move to Trash"),role:.destructive) {
-                guard !r.saveOnly, !r.hdr, saved?.unchanged == true else {
-                    message = L("Saved video changed or is missing. Originals were preserved.")
-                    return
-                }
-                guard r.unchanged(), !w.busy else {message=L("Original changed and was preserved.");return}
-                w.perform(.trash,r.sources,verified:Dictionary(zip(r.sources,r.inputs),uniquingKeysWith:{ first,_ in first }))
-                next()
-            }
-            Button(L("Keep Originals"),role:.cancel){next()}
-        } message:{Text(r.sources.map(\.lastPathComponent).joined(separator:"\n"))}
     }
 
-    func save(_ r:Render){
+    func save(_ r:Render, trashOriginals:Bool = false){
         let dialog=NSSavePanel()
+        if trashOriginals {
+            guard r.canTrashMergedSources, !w.busy else { return }
+            dialog.prompt = cleanupTitle
+            dialog.message = L("After saving and verifying the merged video, move the listed originals to the Trash.")
+            let paths = NSTextView.scrollableTextView()
+            paths.frame.size = NSSize(width:420,height:min(140,CGFloat(r.sources.count)*32+12))
+            paths.hasVerticalScroller = true
+            if let text = paths.documentView as? NSTextView {
+                text.isEditable = false
+                text.font = .systemFont(ofSize:NSFont.smallSystemFontSize)
+                text.string = r.sources.map(\.path).joined(separator:"\n")
+            }
+            dialog.accessoryView = paths
+        }
         dialog.nameFieldStringValue = r.suggestedFilename
         dialog.directoryURL=r.sources[0].deletingLastPathComponent()
         dialog.allowedContentTypes = r.output.pathExtension=="mov" ? [.quickTimeMovie]:[.mpeg4Movie]
@@ -427,17 +451,28 @@ struct OutputPreview:View {
         Workshop.shared.saving = true
         message = ""
         Task {
-            defer { Workshop.shared.saving = false }
             do {
                 let result = try await Task.detached(priority:.userInitiated) {
                     try r.save(to:dest)
                 }.value
                 Workspace.notifyChanges(in:[dest.deletingLastPathComponent(),r.output.deletingLastPathComponent()])
-                if merged {
-                    saved = result
-                    message = L("Saved to ") + dest.path
-                } else { next() }
-            } catch { message = error.localizedDescription }
+                guard trashOriginals else {
+                    Workshop.shared.saving = false
+                    next()
+                    return
+                }
+                r.trashAfterSaving(result,in:w) { failure in
+                    Workshop.shared.saving = false
+                    if failure.isEmpty { next() }
+                    else {
+                        savedWithWarning = true
+                        message = failure + "\n" + L("Saved to ") + dest.path
+                    }
+                }
+            } catch {
+                Workshop.shared.saving = false
+                message = error.localizedDescription
+            }
         }
     }
     func replace(_ r:Render){

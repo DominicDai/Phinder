@@ -78,13 +78,10 @@
 "Drag to reorder. Review each output before confirming. HDR requires Save As and may lose dynamic metadata." = "Drag to reorder. Review each output before confirming. HDR requires Save As and may lose dynamic metadata.";
 "Close" = "Close";
 "Start" = "Start";
-"Move these originals to the Trash?" = "Move these originals to the Trash?";
 "Original changed and was preserved." = "Original changed and was preserved.";
-"Keep Originals" = "Keep Originals";
 "Play in Sync" = "Play in Sync";
 "Pause" = "Pause";
 "Output is no smaller. Keep the original." = "Output is no smaller. Keep the original.";
-"Choose Originals to Trash…" = "Choose Originals to Trash…";
 "Discard Output" = "Discard Output";
 "Save As…" = "Save As…";
 "Replace Original" = "Replace Original";
@@ -270,3 +267,7 @@
 "Verifying output" = "Verifying output";
 "Retrying in single pass" = "Retrying in single pass";
 "ABR · Single pass after retry" = "ABR · Single pass after retry";
+"Save and delete %d original videos" = "Save and delete %d original videos";
+"After saving and verifying the merged video, move the listed originals to the Trash." = "After saving and verifying the merged video, move the listed originals to the Trash.";
+"Saved video changed. Remaining originals were kept." = "Saved video changed. Remaining originals were kept.";
+"Originals were kept. Check the source files and current file operations." = "Originals were kept. Check the source files and current file operations.";

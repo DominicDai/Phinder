@@ -78,13 +78,10 @@
 "Drag to reorder. Review each output before confirming. HDR requires Save As and may lose dynamic metadata." = "拖动调整顺序。每个输出需预览确认。HDR 仅允许另存，动态元数据可能变化。";
 "Close" = "关闭";
 "Start" = "开始处理";
-"Move these originals to the Trash?" = "确认将以下原片移入废纸篓？";
 "Original changed and was preserved." = "原片发生变化，已保留";
-"Keep Originals" = "保留原片";
 "Play in Sync" = "同步播放";
 "Pause" = "暂停";
 "Output is no smaller. Keep the original." = "输出未变小，建议保留原片";
-"Choose Originals to Trash…" = "选择清理原片…";
 "Discard Output" = "放弃本项";
 "Save As…" = "另存为…";
 "Replace Original" = "确认替换原件";
@@ -270,3 +267,7 @@
 "Verifying output" = "校验输出";
 "Retrying in single pass" = "正在重试单遍编码";
 "ABR · Single pass after retry" = "ABR · 多遍失败，单遍重试成功";
+"Save and delete %d original videos" = "保存并删除 %d 个原视频";
+"After saving and verifying the merged video, move the listed originals to the Trash." = "合并视频保存并核验成功后，以下原视频将移入废纸篓。";
+"Saved video changed. Remaining originals were kept." = "成片发生变化或已丢失，已停止处理其余原视频。";
+"Originals were kept. Check the source files and current file operations." = "已保留原视频。请检查文件是否变化或有其他文件操作正在进行。";

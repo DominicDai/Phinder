@@ -274,7 +274,8 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
         renameURL = nil
         perform(.rename(name), [item.url])
     }
-    func perform(_ action:Action,_ input:[URL]? = nil, verified:[URL:FileStamp]? = nil) {
+    func perform(_ action:Action,_ input:[URL]? = nil, verified:[URL:FileStamp]? = nil,
+                 requiredOutput:(URL,FileStamp)? = nil, completion:((String)->Void)? = nil) {
         guard !busy else { return }
         let p = pane, list = p.visible
         var urls = input ?? pick.map(\.url)
@@ -288,6 +289,10 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
             let result = await Task.detached { [urls] in
                 var changes = [Change](), failures = [String]()
                 for src in urls {
+                    if let (output,stamp) = requiredOutput, (try? FileStamp(output)) != stamp {
+                        failures.append(L("Saved video changed. Remaining originals were kept."))
+                        break
+                    }
                     do {
                         switch action {
                         case .mkdir(let name):
@@ -330,8 +335,10 @@ enum Action { case trash, move(URL), copy(URL), rename(String), mkdir(String) }
             // Don't let a second review operation pick a removed neighbour
             // while the cross-window refresh notification is in flight.
             if reviewing, case .trash = action, !result.0.isEmpty { p.refresh() }
-            message = result.1.joined(separator:"\n")
+            let failure = result.1.joined(separator:"\n")
+            if completion == nil { message = failure }
             finish(result.0)
+            completion?(failure)
         }
     }
     private func finish(_ completed: [Change]) {

@@ -112,11 +112,40 @@ import SwiftUI
         print("PASS atomic replacement, Trash recovery, rollback and conflict protection")
     }
 
+    @MainActor static func checkMergedCleanup(_ root:URL) async throws {
+        let w = Workspace()
+        let sources = (1...4).map { root.appendingPathComponent("original-\($0).mov") }
+        for (i,url) in sources.enumerated() { try Data([UInt8(i)]).write(to:url) }
+        let output = root.appendingPathComponent("merge.phinder_pending.mov")
+        try Data([42]).write(to:output)
+        let render = Render(sources:sources,output:output,hdr:false,outputStamp:try FileStamp(output),
+                            inputs:try sources.map(FileStamp.init),size:.zero)
+        let saved = try render.save(to:root.appendingPathComponent("merged.mov"))
+        precondition(render.unchanged() && saved.unchanged && render.canTrashMergedSources)
+        var restricted = render
+        restricted.saveOnly = true
+        precondition(!restricted.canTrashMergedSources)
+        var status:String?
+        restricted.trashAfterSaving(saved,in:w){ status = $0 }
+        precondition(status?.isEmpty == false && render.unchanged())
+        render.trashAfterSaving(saved,in:w){ status = $0 }
+        while w.busy { try await Task.sleep(for:.milliseconds(5)) }
+        precondition(status == "" && saved.unchanged && sources.allSatisfy { !Files.fm.fileExists(atPath:$0.path) })
+        w.undo()
+        while w.busy { try await Task.sleep(for:.milliseconds(5)) }
+        precondition(saved.unchanged && render.unchanged())
+        try Data([0,1]).write(to:saved.url)
+        render.trashAfterSaving(saved,in:w){ status = $0 }
+        precondition(status?.isEmpty == false && render.unchanged())
+        print("PASS merge save, four originals to Trash, grouped undo and changed output protection")
+    }
+
     static func main() async throws {
         let root = Files.fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try Files.fm.createDirectory(at:root,withIntermediateDirectories:true)
         defer { try? Files.fm.removeItem(at:root) }
         try checkReplacement(root)
+        try await checkMergedCleanup(root)
         for (ext,expected) in [("MP4","mp4"),("mov","mov"),("m4v","mov"),("avi","mov")] {
             precondition(Encoder.outputExtension(for:root.appendingPathComponent("sample."+ext)) == expected)
         }
