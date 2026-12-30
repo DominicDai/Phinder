@@ -404,9 +404,9 @@ struct OutputPreview:View {
                     Button(L("Discard Output")){next()}
                     Spacer()
                     if merged {
-                        Button(cleanupTitle + "…",role:.destructive){save(r,trashOriginals:true)}
+                        Button(cleanupTitle,role:.destructive){save(r,trashOriginals:true)}
                             .disabled(!r.canTrashMergedSources || w.busy)
-                            .help(L("After saving and verifying the merged video, move the listed originals to the Trash."))
+                            .help(L("Save beside the first video, then move the originals to the Trash after verification."))
                     } else {
                         Button(L("Replace Original")){replace(r)}
                             .disabled(r.saveOnly || r.hdr || !["mov","mp4"].contains(r.sources[0].pathExtension.lowercased()) || r.bytes>=r.originalBytes)
@@ -428,34 +428,28 @@ struct OutputPreview:View {
     }
 
     func save(_ r:Render, trashOriginals:Bool = false){
-        let dialog=NSSavePanel()
+        let destination:URL?
         if trashOriginals {
             guard r.canTrashMergedSources, !w.busy else { return }
-            dialog.prompt = cleanupTitle
-            dialog.message = L("After saving and verifying the merged video, move the listed originals to the Trash.")
-            let paths = NSTextView.scrollableTextView()
-            paths.frame.size = NSSize(width:420,height:min(140,CGFloat(r.sources.count)*32+12))
-            paths.hasVerticalScroller = true
-            if let text = paths.documentView as? NSTextView {
-                text.isEditable = false
-                text.font = .systemFont(ofSize:NSFont.smallSystemFontSize)
-                text.string = r.sources.map(\.path).joined(separator:"\n")
-            }
-            dialog.accessoryView = paths
+            destination = nil
+        } else {
+            let dialog = NSSavePanel()
+            dialog.nameFieldStringValue = r.suggestedFilename
+            dialog.directoryURL = r.sources[0].deletingLastPathComponent()
+            dialog.allowedContentTypes = r.output.pathExtension == "mov" ? [.quickTimeMovie]:[.mpeg4Movie]
+            guard dialog.runModal() == .OK, let dest = dialog.url else { return }
+            destination = dest
         }
-        dialog.nameFieldStringValue = r.suggestedFilename
-        dialog.directoryURL=r.sources[0].deletingLastPathComponent()
-        dialog.allowedContentTypes = r.output.pathExtension=="mov" ? [.quickTimeMovie]:[.mpeg4Movie]
-        guard dialog.runModal() == .OK, let dest=dialog.url else{return}
         guard !Workshop.shared.saving else { return }
         Workshop.shared.saving = true
         message = ""
         Task {
             do {
                 let result = try await Task.detached(priority:.userInitiated) {
-                    try r.save(to:dest)
+                    if let destination { return try r.save(to:destination) }
+                    return try r.saveMerged()
                 }.value
-                Workspace.notifyChanges(in:[dest.deletingLastPathComponent(),r.output.deletingLastPathComponent()])
+                Workspace.notifyChanges(in:[result.url.deletingLastPathComponent(),r.output.deletingLastPathComponent()])
                 guard trashOriginals else {
                     Workshop.shared.saving = false
                     next()
@@ -466,7 +460,7 @@ struct OutputPreview:View {
                     if failure.isEmpty { next() }
                     else {
                         savedWithWarning = true
-                        message = failure + "\n" + L("Saved to ") + dest.path
+                        message = failure + "\n" + L("Saved to ") + result.url.path
                     }
                 }
             } catch {

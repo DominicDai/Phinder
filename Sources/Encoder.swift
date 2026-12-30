@@ -80,7 +80,25 @@ struct Render {
     let sources:[URL]
     let output:URL
     var suggestedFilename:String {
-        sources[0].deletingPathExtension().lastPathComponent + "-HEVC." + output.pathExtension
+        let first = sources[0]
+        let stem = first.deletingPathExtension().lastPathComponent
+        guard sources.count > 1 else { return stem + "-HEVC." + output.pathExtension }
+        let ext = first.pathExtension.lowercased() == output.pathExtension.lowercased()
+            ? first.pathExtension : output.pathExtension
+        return stem + "_合并." + ext
+    }
+
+    func saveMerged() throws -> SavedOutput {
+        guard sources.count > 1, unchanged() else { throw Problem(L("Original changed and was preserved.")) }
+        let folder = sources[0].deletingLastPathComponent()
+        let base = folder.appendingPathComponent(suggestedFilename)
+        for index in 0...99999 {
+            let candidate = index == 0 ? base : folder.appendingPathComponent(
+                base.deletingPathExtension().lastPathComponent + String(format:"_%02d",index)
+            ).appendingPathExtension(base.pathExtension)
+            if !Files.fm.fileExists(atPath:candidate.path) { return try save(to:candidate) }
+        }
+        throw Problem(L("No available filename."))
     }
     let hdr:Bool
     let outputStamp:FileStamp

@@ -114,13 +114,18 @@ import SwiftUI
 
     @MainActor static func checkMergedCleanup(_ root:URL) async throws {
         let w = Workspace()
-        let sources = (1...4).map { root.appendingPathComponent("original-\($0).mov") }
+        let sources = ["first.01.MOV","b.mov","c.mov","a.mov"].map { root.appendingPathComponent($0) }
         for (i,url) in sources.enumerated() { try Data([UInt8(i)]).write(to:url) }
         let output = root.appendingPathComponent("merge.phinder_pending.mov")
         try Data([42]).write(to:output)
         let render = Render(sources:sources,output:output,hdr:false,outputStamp:try FileStamp(output),
                             inputs:try sources.map(FileStamp.init),size:.zero)
-        let saved = try render.save(to:root.appendingPathComponent("merged.mov"))
+        let occupied = root.appendingPathComponent("first.01_合并.MOV")
+        precondition(render.suggestedFilename == occupied.lastPathComponent)
+        try Data([99]).write(to:occupied)
+        let saved = try render.saveMerged()
+        let retained = try Data(contentsOf:occupied)
+        precondition(retained == Data([99]) && saved.url.lastPathComponent == "first.01_合并_01.MOV")
         precondition(render.unchanged() && saved.unchanged && render.canTrashMergedSources)
         var restricted = render
         restricted.saveOnly = true
@@ -321,7 +326,7 @@ import SwiftUI
         for q in 0...3 {
             let result = try await Encoder.run(q==3 ? [first,url]:[url],quality:q%3,allowSoftware:fallback){_ in}
             defer {try? Files.fm.removeItem(at:result.output)}
-            precondition(result.suggestedFilename == (q == 3 ? "雪山.晨曦.01-HEVC.mov" : "test-HEVC.mov"))
+            precondition(result.suggestedFilename == (q == 3 ? "雪山.晨曦.01_合并.mov" : "test-HEVC.mov"))
             precondition(result.ownsOutput)
             precondition(result.output.deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path)
             precondition(result.output.lastPathComponent.hasSuffix(".phinder_pending.mov"))
