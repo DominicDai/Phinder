@@ -271,3 +271,13 @@
 "Save beside the first video, then move the originals to the Trash after verification." = "直接保存到第一段视频所在目录，核验成功后将原视频移入废纸篓。";
 "Saved video changed. Remaining originals were kept." = "成片发生变化或已丢失，已停止处理其余原视频。";
 "Originals were kept. Check the source files and current file operations." = "已保留原视频。请检查文件是否变化或有其他文件操作正在进行。";
+"Est. increase %.1f%%" = "预计增大 %.1f%%";
+"Est. savings %.1f%%" = "预计节省 %.1f%%";
+"Original size" = "原片大小";
+"Estimated output" = "预计成片";
+"About %@ larger" = "约增加 %@";
+"About %@ smaller" = "约减少 %@";
+"Size after encoding" = "完成后显示大小";
+"Quality preset" = "质量档位";
+"Audio bitrate" = "音频码率";
+"Output FPS" = "输出帧率";

@@ -271,3 +271,13 @@
 "Save beside the first video, then move the originals to the Trash after verification." = "Save beside the first video, then move the originals to the Trash after verification.";
 "Saved video changed. Remaining originals were kept." = "Saved video changed. Remaining originals were kept.";
 "Originals were kept. Check the source files and current file operations." = "Originals were kept. Check the source files and current file operations.";
+"Est. increase %.1f%%" = "Est. increase %.1f%%";
+"Est. savings %.1f%%" = "Est. savings %.1f%%";
+"Original size" = "Original size";
+"Estimated output" = "Estimated output";
+"About %@ larger" = "About %@ larger";
+"About %@ smaller" = "About %@ smaller";
+"Size after encoding" = "Size after encoding";
+"Quality preset" = "Quality preset";
+"Audio bitrate" = "Audio bitrate";
+"Output FPS" = "Output FPS";

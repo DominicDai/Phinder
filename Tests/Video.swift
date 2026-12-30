@@ -16,6 +16,23 @@ import SwiftUI
         window.setContentSize(CGSize(width:780,height:560))
         try await Task.sleep(for:.milliseconds(300))
         window.contentView?.layoutSubtreeIfNeeded()
+        let folder = source.deletingLastPathComponent()
+        let extra = [String(repeating:"超长视频文件名",count:9)+"_001.mov",
+                     String(repeating:"very-long-video-name-",count:9)+"_002.mov","short.mov"]
+            .map { folder.appendingPathComponent($0) }
+        for url in extra { try Files.fm.copyItem(at:source,to:url) }
+        precondition(queue.add(extra))
+        for size in [CGSize(width:880,height:650),CGSize(width:780,height:560)] {
+            window.setContentSize(size)
+            try await Task.sleep(for:.milliseconds(400))
+            window.contentView?.layoutSubtreeIfNeeded()
+            precondition(window.contentView?.bounds.size == size && queue.urls.count == 4)
+        }
+        queue.urls = [source]
+        precondition(WorkshopEstimate.savings(original:128000000,estimated:61440000) == 52)
+        precondition(WorkshopEstimate.savings(original:100,estimated:125) == -25)
+        precondition(WorkshopEstimate.savings(original:0,estimated:100) == nil)
+        print("PASS long workshop filenames, minimum window and savings estimates")
         queue.active = true
         queue.present(result) {}
         let preview = queue.preview!
