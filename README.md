@@ -2,9 +2,9 @@
 
 Phinder 是一款 macOS 文件管理器，适合在多个文件夹之间整理照片和视频。你可以把源目录和归档目录并排打开，查看照片细节，按拍摄时间给视频改名，或在压缩前后对比画面。直接打开已有文件夹即可，无需导入图库。
 
-源码当前版本 0.5.0 · 构建 43（开发中，正式下载为 0.4.11） · 需要 macOS 15 或更高版本 · 支持简体中文和英文
+当前版本 0.5.0 · 构建 43 · 需要 macOS 15 或更高版本 · 支持简体中文和英文
 
-[产品官网与界面预览](https://dominicdai.github.io/Phinder/) · [版本说明与校验值](https://github.com/DominicDai/Phinder/releases/tag/v0.4.11) · [反馈问题](https://github.com/DominicDai/Phinder/issues) · [English quick start](#english-quick-start)
+[产品官网与界面预览](https://dominicdai.github.io/Phinder/) · [版本说明与校验值](https://github.com/DominicDai/Phinder/releases/tag/v0.5.0) · [反馈问题](https://github.com/DominicDai/Phinder/issues) · [English quick start](#english-quick-start)
 
 ## 下载安装
 
@@ -12,8 +12,8 @@ Phinder 是一款 macOS 文件管理器，适合在多个文件夹之间整理�
 
 | 你的 Mac | DMG 安装包 | ZIP 压缩包 |
 | --- | --- | --- |
-| Apple 芯片（M 系列） | [下载 Apple Silicon DMG](https://github.com/DominicDai/Phinder/releases/download/v0.4.11/Phinder-0.4.11-AppleSilicon-arm64.dmg) | [下载 arm64 ZIP](https://github.com/DominicDai/Phinder/releases/download/v0.4.11/Phinder-0.4.11-AppleSilicon-arm64.zip) |
-| Intel 处理器 | [下载 Intel DMG](https://github.com/DominicDai/Phinder/releases/download/v0.4.11/Phinder-0.4.11-Intel-x86_64.dmg) | [下载 x86_64 ZIP](https://github.com/DominicDai/Phinder/releases/download/v0.4.11/Phinder-0.4.11-Intel-x86_64.zip) |
+| Apple 芯片（M 系列） | [下载 Apple Silicon DMG](https://github.com/DominicDai/Phinder/releases/download/v0.5.0/Phinder-0.5.0-AppleSilicon-arm64.dmg) | [下载 arm64 ZIP](https://github.com/DominicDai/Phinder/releases/download/v0.5.0/Phinder-0.5.0-AppleSilicon-arm64.zip) |
+| Intel 处理器 | [下载 Intel DMG](https://github.com/DominicDai/Phinder/releases/download/v0.5.0/Phinder-0.5.0-Intel-x86_64.dmg) | [下载 x86_64 ZIP](https://github.com/DominicDai/Phinder/releases/download/v0.5.0/Phinder-0.5.0-Intel-x86_64.zip) |
 
 > **安装前请注意**
 > 应用仅使用临时签名，未经 Apple 公证，macOS 可能阻止打开。已有 Intel Mac 真机成功运行反馈，具体构建和硬件编码能力尚未核实。请先用素材副本试用，重要原件保留独立备份。
@@ -54,6 +54,7 @@ Phinder 是一款 macOS 文件管理器，适合在多个文件夹之间整理�
 按 ⌥⌘V 打开视频工作台，拖入视频。第一次使用建议保留默认固定质量和原帧率，先处理一段短片，检查对比画面与声音后选择「另存」。
 
 - **逐段压缩**可分别设置质量、帧率上限或平均码率。单段保留分辨率，输出 HEVC。MP4 源输出 MP4，其他源输出 MOV。实际体积随素材变化。
+- **平均码率（ABR）**会预估输出体积。「平衡」和「高质量」在系统支持时尝试多遍编码，工作台显示当前遍次，对比页显示实际遍数或回退提示。固定质量（CQ）和「大幅压缩」使用单遍编码。
 - **合并**前先检查片段顺序。方向、帧率和动态范围需要相容，宽高比不同可能出现黑边。「另存为」保留全部原视频。选择「保存并删除 N 个原视频」时，直接保存到第一段所在目录，文件名追加 `_合并`，重名时追加 `_01`、`_02` 等序号。成片保存并验证成功后，原视频才会移入废纸篓。
 - **保护原件**　输出完成后会核对编码、尺寸、帧率、时长和音轨数，并抽查首、中、尾画面，仍建议人工检查完整视频。HDR、检测到额外音视频轨或字幕、疑似可变帧率的素材仅支持另存。工作台只处理第一条视频轨和第一条音轨，字幕、多音轨、动态元数据和原始时间码可能丢失。请保留原片。
 

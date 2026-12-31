@@ -55,7 +55,7 @@
 <div class="wrap">
 <b>HEVC / H.265　·　AVFoundation + VideoToolbox</b>
 <h2 data-en="Control quality or file size.">画质优先，还是控制体积？</h2>
-<p data-en="Start with Smallest Size, Balanced or High Quality. For finer control, choose what matters more for each clip. Both modes use single-pass HEVC encoding and retain the resolution of individual clips.">从「大幅压缩」「平衡」「高质量」三档压缩选项开始，也可以逐段微调。两种模式都采用 HEVC 单遍编码，逐段压缩时保留原始分辨率。</p>
+<p data-en="Start with Smallest Size, Balanced or High Quality. For finer control, choose what matters more for each clip. Individual clips keep their resolution. Balanced and High Quality can use multi-pass HEVC encoding in ABR mode when supported.">从「大幅压缩」「平衡」「高质量」三档压缩选项开始，也可以逐段微调。逐段压缩保留原始分辨率。平均码率模式下，「平衡」和「高质量」在系统支持时使用 HEVC 多遍编码。</p>
 <div class="codec">
 <article>
 <b data-en="Prioritize detail">优先保留细节</b>
@@ -82,16 +82,16 @@
 <details open><summary data-en="01　Hardware encoding and color">01　硬件编码与色彩</summary><p data-en="Hardware encoding is required by default. Software fallback needs your approval. SDR requests Main. For recognized HDR, Phinder requests Main 10 and BT.2020 with the source transfer function. HDR is Save As only.">默认要求硬件编码，只有你勾选允许后才可尝试软件编码。SDR 请求 Main；对识别出的 HDR 请求 Main 10，设置 BT.2020 色彩原色与矩阵，并沿用源传递函数。HDR 仅支持另存。</p></details>
 <details><summary data-en="02　Audio and merge compatibility">02　音频处理与合并条件</summary><p data-en="Compatible AAC up to 256 kbps passes through. Supported higher-rate tracks are encoded as 256 kbps AAC. Merges require compatible orientation, frame rate, dynamic range and audio. Mixed aspect ratios may produce black bars.">兼容的 AAC 音轨在 256 kbps 以内直接保留，支持的高码率音轨转为 AAC 256 kbps。合并前检查方向、帧率、动态范围和音轨兼容性。宽高比不同可能出现黑边。</p></details>
 <details><summary data-en="03　Output checks and source protection">03　输出校验与原片保护</summary><p data-en="Phinder samples frames near the start, middle and end and checks HEVC, dimensions, frame rate, HDR status, audio track count and a duration difference under 0.2 seconds. Sampling cannot verify every frame. Only the first video and audio tracks are used. Subtitles and dynamic metadata may be lost. Keep backups. Video replacement cannot be undone with ⌘Z.">抽查开头、中间和结尾的画面，并核对 HEVC 编码、尺寸、帧率、HDR 状态、音轨数以及时长差是否小于 0.2 秒。抽查不能保证每一帧都完好。仅处理首条视频轨和首条音轨，字幕与动态元数据可能丢失。请备份原片，视频替换无法用 ⌘Z 撤销。</p></details>
-<a class="source" href="https://github.com/DominicDai/Phinder/blob/v0.4.11/Sources/Encoder.swift" data-en="Inspect the encoder source ↗">查看编码器源码 ↗</a>
+<a class="source" href="https://github.com/DominicDai/Phinder/blob/v0.5.0/Sources/Encoder.swift" data-en="Inspect the encoder source ↗">查看编码器源码 ↗</a>
 </div>
 </section>
 <section class="wrap" id="get">
 <img src="icon.png" width="68" height="68" alt="">
 <h2 data-en="Get Phinder for Mac">下载 Phinder</h2>
-<a class="release" href="https://github.com/DominicDai/Phinder/releases/latest">v0.4.11 ↗</a>
+<a class="release" href="https://github.com/DominicDai/Phinder/releases/latest">v0.5.0 ↗</a>
 <div class="downloads">
-<a class="pill big" href="https://github.com/DominicDai/Phinder/releases/download/v0.4.11/Phinder-0.4.11-AppleSilicon-arm64.dmg">Apple Silicon · DMG ↓</a>
-<a class="pill big second" href="https://github.com/DominicDai/Phinder/releases/download/v0.4.11/Phinder-0.4.11-Intel-x86_64.dmg">Intel · DMG ↓</a>
+<a class="pill big" href="https://github.com/DominicDai/Phinder/releases/download/v0.5.0/Phinder-0.5.0-AppleSilicon-arm64.dmg">Apple Silicon · DMG ↓</a>
+<a class="pill big second" href="https://github.com/DominicDai/Phinder/releases/download/v0.5.0/Phinder-0.5.0-Intel-x86_64.dmg">Intel · DMG ↓</a>
 </div>
 <img class="guide" loading="lazy" width="1320" height="660" src="Install.png" alt="将 Phinder 拖到应用程序 / Drag Phinder to Applications">
 <p data-en="Check About This Mac for your chip. Open the DMG, drag Phinder into Applications and eject the disk image.">在「关于本机」确认芯片。M 系列选 Apple Silicon。打开 DMG，把 Phinder 拖入「应用程序」，再推出镜像。</p>
