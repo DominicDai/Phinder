@@ -2,9 +2,9 @@
 
 Phinder 是一款 macOS 文件管理器，适合在多个文件夹之间整理照片和视频。你可以把源目录和归档目录并排打开，查看照片细节，按拍摄时间给视频改名，或在压缩前后对比画面。直接打开已有文件夹即可，无需导入图库。
 
-源码当前版本 0.5.1 · 构建 44（正式下载为 0.5.0） · 需要 macOS 15 或更高版本 · 支持简体中文和英文
+当前版本 0.5.1 · 构建 44 · 需要 macOS 15 或更高版本 · 支持简体中文和英文
 
-[产品官网与界面预览](https://dominicdai.github.io/Phinder/) · [版本说明与校验值](https://github.com/DominicDai/Phinder/releases/tag/v0.5.0) · [反馈问题](https://github.com/DominicDai/Phinder/issues) · [English quick start](#english-quick-start)
+[产品官网与界面预览](https://dominicdai.github.io/Phinder/) · [版本说明与校验值](https://github.com/DominicDai/Phinder/releases/tag/v0.5.1) · [反馈问题](https://github.com/DominicDai/Phinder/issues) · [English quick start](#english-quick-start)
 
 ## 下载安装
 
@@ -12,8 +12,8 @@ Phinder 是一款 macOS 文件管理器，适合在多个文件夹之间整理�
 
 | 你的 Mac | DMG 安装包 | ZIP 压缩包 |
 | --- | --- | --- |
-| Apple 芯片（M 系列） | [下载 Apple Silicon DMG](https://github.com/DominicDai/Phinder/releases/download/v0.5.0/Phinder-0.5.0-AppleSilicon-arm64.dmg) | [下载 arm64 ZIP](https://github.com/DominicDai/Phinder/releases/download/v0.5.0/Phinder-0.5.0-AppleSilicon-arm64.zip) |
-| Intel 处理器 | [下载 Intel DMG](https://github.com/DominicDai/Phinder/releases/download/v0.5.0/Phinder-0.5.0-Intel-x86_64.dmg) | [下载 x86_64 ZIP](https://github.com/DominicDai/Phinder/releases/download/v0.5.0/Phinder-0.5.0-Intel-x86_64.zip) |
+| Apple 芯片（M 系列） | [下载 Apple Silicon DMG](https://github.com/DominicDai/Phinder/releases/download/v0.5.1/Phinder-0.5.1-AppleSilicon-arm64.dmg) | [下载 arm64 ZIP](https://github.com/DominicDai/Phinder/releases/download/v0.5.1/Phinder-0.5.1-AppleSilicon-arm64.zip) |
+| Intel 处理器 | [下载 Intel DMG](https://github.com/DominicDai/Phinder/releases/download/v0.5.1/Phinder-0.5.1-Intel-x86_64.dmg) | [下载 x86_64 ZIP](https://github.com/DominicDai/Phinder/releases/download/v0.5.1/Phinder-0.5.1-Intel-x86_64.zip) |
 
 > **安装前请注意**
 > 应用仅使用临时签名，未经 Apple 公证，macOS 可能阻止打开。已有 Intel Mac 真机成功运行反馈，具体构建和硬件编码能力尚未核实。请先用素材副本试用，重要原件保留独立备份。

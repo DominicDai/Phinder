@@ -1,14 +1,12 @@
 # Phinder 版本记录
 
-源码当前版本 0.5.1（构建 44） · [最新正式版 0.5.0](https://github.com/DominicDai/Phinder/releases/tag/v0.5.0) · [安装与使用](../README.md)
+当前版本 0.5.1（构建 44） · [最新正式版 0.5.1](https://github.com/DominicDai/Phinder/releases/tag/v0.5.1) · [安装与使用](../README.md)
 
-## 待发布
+## 正式版
 
 ### 0.5.1 · 构建 44 · 安装包背景兼容性
 
 - 改用系统生成 Finder 背景图书签，去除打包机路径和访问凭据，重新挂载后检查引用和两种分辨率。Apple Silicon 原生和 Rosetta 回归通过。两种架构的 DMG 在 macOS 26.0 上均通过背景书签和安装复制检查，尚未确认 Intel Mac 上 Finder 的实际显示效果。
-
-## 正式版
 
 ### 0.5.0 · 构建 43 · 面板布局与 ABR 多遍编码
 
