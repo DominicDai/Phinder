@@ -47,9 +47,10 @@ for cpu in arm64 x86_64; do
     ln -s /Applications "$dir/unpacked/Applications"
     bash Scripts/installer-image.sh "$dir" "Phinder $version $label"
     hdiutil verify -quiet "$dir/app.dmg"
-    mountpoint="$PWD/$dir/mounted"
-    mkdir "$mountpoint"
-    hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mountpoint" "$dir/app.dmg"
+    target="/Volumes/Phinder $version $label"
+    [[ ! -e "$target" ]] || exit 1
+    hdiutil attach -quiet -readonly -nobrowse -mountpoint "$target" "$dir/app.dmg"
+    mountpoint="$target"
     [[ "$(readlink "$mountpoint/Applications")" == /Applications ]]
     python3 Scripts/installer-layout.py "$mountpoint" verify
     cmp "$stage/background-multi.tiff" "$mountpoint/.background/background-multi.tiff"

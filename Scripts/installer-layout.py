@@ -1,9 +1,10 @@
 """Set or verify Finder presentation in an isolated mounted disk image."""
 from pathlib import Path
 import sys
+import subprocess
 from ds_store import DSStore
 from mac_alias import Alias, Bookmark
-from mac_alias.bookmark import kBookmarkVolumePath, kBookmarkVolumeURL, URL
+
 
 root = Path(sys.argv[1])
 store = str(root / ".DS_Store")
@@ -11,12 +12,16 @@ positions = {"Phinder.app": (140, 194), "Applications": (520, 194)}
 background = root / ".background/background-multi.tiff"
 if sys.argv[2] == "write":
     alias = Alias.for_file(str(background))
-    # Avoid embedding the packager's home or build directory in the image.
-    alias.volume.posix_path = b"/Volumes/" + alias.volume.name
-    bookmark = Bookmark.for_file(str(background))
-    volume = alias.volume.posix_path.decode()
-    bookmark[kBookmarkVolumePath] = volume
-    bookmark[kBookmarkVolumeURL] = URL(Path(volume).as_uri())
+    # Keep only the background file and volume metadata. Native bookmarks can
+    # also include a second record pointing to the packager's local DMG.
+    raw = subprocess.check_output(["swift", "Scripts/InstallerBackground.swift", str(background), "write"])
+    bookmark = Bookmark.from_bytes(raw)
+    bookmark.tocs = bookmark.tocs[:1]
+    fields = bookmark.tocs[0][1]
+    for key in list(fields):
+        if key not in {0x1004, 0x1005, 0x1010, 0x1040, 0x2000, 0x2002, 0x2005,
+                       0x2010, 0x2011, 0x2012, 0x2013, 0x2020, 0xd010}:
+            del fields[key]
     with DSStore.open(store, "w+") as ds:
         ds["."]["pBBk"] = bookmark
         ds["."]["vSrn"] = ("long", 1)
@@ -40,5 +45,8 @@ with DSStore.open(store, "r") as ds:
     assert ds["."]["bwsp"]["ShowToolbar"] is False
     image = Alias.from_bytes(ds["."]["icvp"]["backgroundImageAlias"])
     assert image.target.cnid == background.stat().st_ino
-    assert b"/Users/" not in Path(store).read_bytes()
+    data = Path(store).read_bytes().lower()
+    assert all(key not in data for key in (b"/users/", b".dmg", b"app-sandbox", b"phinder_macos"))
+    subprocess.run(["swift", "Scripts/InstallerBackground.swift", str(background), "verify"],
+                   input=ds["."]["pBBk"].to_bytes(), check=True)
 print("PASS installer layout, icon positions and background")
